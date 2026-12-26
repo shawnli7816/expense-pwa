@@ -306,7 +306,7 @@
     .drawer-body {
       flex: 1;
       overflow-y: auto;
-      padding: 14px 12px 20px;
+      padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
       -webkit-overflow-scrolling: touch;
     }
 
@@ -774,7 +774,7 @@
       border-radius: 999px;
       background: #e2e8f0;
       overflow: hidden;
-      margin-bottom: 8px;
+      margin-bottom: 0;
     }
 
     .credit-bar-fill {
@@ -857,7 +857,8 @@
       margin-bottom: 10px;
     }
 
-    .rec-cycle-bar .billing-cycle-pill {
+    .rec-cycle-bar .billing-cycle-pill,
+    .billing-cycle-pill.cycle-box {
       width: 100%;
       display: flex;
       flex-direction: row;
@@ -898,6 +899,7 @@
       font-weight: 500;
       color: #0284c7;
       line-height: 1.4;
+      white-space: nowrap;
     }
 
     .rec-cycle-nav {
@@ -1569,16 +1571,6 @@
     }
 
     .switch-btn.on .switch-knob { transform: translateX(16px); }
-
-    .drawer-footer {
-      padding: 10px 12px;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      flex-shrink: 0;
-    }
 
     /* Main Content Stack */
     .main-content {
@@ -3072,11 +3064,6 @@
         </section>
       </div>
     </div>
-
-    <div class="drawer-footer">
-      <button id="drawer-refresh-btn" class="secondary-btn" type="button">🔄 重新整理</button>
-      <button id="drawer-settings-btn" class="secondary-btn" type="button">⚙️ 連線設定</button>
-    </div>
   </aside>
 
   <!-- Main App Shell (Daily-First Home Screen) -->
@@ -3928,8 +3915,6 @@
         recListContainer: document.getElementById('rec-list-container'),
         recMarkDoneBtn: document.getElementById('rec-mark-done-btn'),
         recMarkUndoBtn: document.getElementById('rec-mark-undo-btn'),
-        drawerRefreshBtn: document.getElementById('drawer-refresh-btn'),
-        drawerSettingsBtn: document.getElementById('drawer-settings-btn'),
         shortcutBtns: document.querySelectorAll('[data-open-drawer-tab]'),
 
         appShell: document.getElementById('app-shell'),
@@ -5673,20 +5658,31 @@
             const cycle = getAccountBillingCycle(card);
             let cycleHtml = '';
             if (cycle && cycle.start_date && cycle.end_date) {
-              const duePart = cycle.due_date
-                ? ` · 繳款日 ${cycle.due_date}`
-                : (card.payment_due_day ? ` · 繳款日每月 ${card.payment_due_day} 日` : '');
-              cycleHtml = `<div class="billing-cycle-pill tabular" style="margin-top:8px;">📅 帳單週期：${escapeHtml(cycle.start_date)} ~ ${escapeHtml(cycle.end_date)}${escapeHtml(duePart)}</div>`;
+              const dueText = card.payment_due_day
+                ? `繳款日 每月 ${card.payment_due_day} 日`
+                : (cycle.due_date ? `繳款日 ${cycle.due_date}` : '');
+              cycleHtml = `
+                <div class="billing-cycle-pill cycle-box tabular" style="margin-top:8px;">
+                  <span class="rec-cycle-icon" aria-hidden="true">📅</span>
+                  <div class="rec-cycle-text">
+                    <span class="rec-cycle-line">帳單週期：${escapeHtml(cycle.start_date)} ~ ${escapeHtml(cycle.end_date)}</span>
+                    ${dueText ? `<span class="rec-cycle-due">${escapeHtml(dueText)}</span>` : ''}
+                  </div>
+                </div>
+              `;
             } else if (card.statement_day || card.payment_due_day) {
-              const parts = [];
-              if (card.statement_day) parts.push(`結帳日 ${card.statement_day} 號`);
-              if (card.payment_due_day) parts.push(`繳款日 ${card.payment_due_day} 號`);
-              cycleHtml = `<div class="billing-cycle-pill tabular" style="margin-top:8px;">📅 ${escapeHtml(parts.join(' · '))}</div>`;
+              const line1 = card.statement_day ? `結帳日 每月 ${card.statement_day} 日` : '';
+              const line2 = card.payment_due_day ? `繳款日 每月 ${card.payment_due_day} 日` : '';
+              cycleHtml = `
+                <div class="billing-cycle-pill cycle-box tabular" style="margin-top:8px;">
+                  <span class="rec-cycle-icon" aria-hidden="true">📅</span>
+                  <div class="rec-cycle-text">
+                    ${line1 ? `<span class="rec-cycle-line">${escapeHtml(line1)}</span>` : ''}
+                    ${line2 ? `<span class="${line1 ? 'rec-cycle-due' : 'rec-cycle-line'}">${escapeHtml(line2)}</span>` : ''}
+                  </div>
+                </div>
+              `;
             }
-
-            const adjHtml = openingAdj !== 0
-              ? `<div class="billing-cycle-pill warn tabular" style="margin-top:6px;">⚖️ 期初調整 ${escapeHtml(formatMoney(openingAdj, true))}</div>`
-              : '';
 
             const bankBadgeHtml = (card.bank_name && card.bank_name !== card.account_name)
               ? `<span class="account-type-tag bank" style="flex-shrink:0;">🏛️ ${escapeHtml(card.bank_name)}</span>`
@@ -5707,22 +5703,14 @@
                 </div>
                 <div class="credit-bank-limit-row">
                   <span class="credit-bank-limit tabular">信用額度：${limit > 0 ? formatMoney(limit) : 'NT$ 0（未設定）'}</span>
-                  <span class="tabular" style="font-size:12px;font-weight:800;color:${remaining < 0 ? 'var(--expense)' : 'var(--income)'};">剩 ${formatMoney(remaining)}</span>
+                  <span class="tabular" style="font-size:12.5px;font-weight:700;color:${isOverpaid ? 'var(--income)' : 'var(--expense)'};">${isOverpaid ? `溢繳 ${formatMoney(Math.abs(adjustedUsed))}` : `已用 ${formatMoney(adjustedUsed)}`}</span>
                 </div>
                 <div class="credit-bar-bg">
                   <div class="credit-bar-fill ${barClass}" style="width:${pct.toFixed(1)}%"></div>
                 </div>
-                <div class="credit-metrics tabular">
-                  <div class="credit-metric">
-                    <div class="credit-metric-label">已用額度</div>
-                    <div class="credit-metric-val" style="color:${isOverpaid ? 'var(--income)' : 'var(--expense)'};">${isOverpaid ? `溢繳 ${formatMoney(Math.abs(adjustedUsed))}` : formatMoney(adjustedUsed)}</div>
-                  </div>
-                  <div class="credit-metric">
-                    <div class="credit-metric-label">剩餘額度</div>
-                    <div class="credit-metric-val" style="color:${remaining < 0 ? 'var(--expense)' : 'var(--income)'};">${formatMoney(remaining)}</div>
-                  </div>
+                <div class="tabular" style="display:flex;justify-content:flex-end;margin-top:5px;">
+                  <span style="font-size:12px;font-weight:600;color:${remaining < 0 ? 'var(--expense)' : '#059669'};">剩餘 ${formatMoney(remaining)}</span>
                 </div>
-                ${adjHtml}
                 ${cycleHtml}
               </div>
             `;
@@ -8200,16 +8188,6 @@
           el.txAmount.focus();
         });
         el.drawerAddCardBtn.addEventListener('click', () => openAccountModal('', 'card'));
-
-        el.drawerRefreshBtn.addEventListener('click', async () => {
-          await fetchMonthRecords(state.currentMonth);
-          if (state.activeDrawerTab === 'chart' && state.drawerChartMonth && state.drawerChartMonth !== state.currentMonth) {
-            await ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart', { force: true });
-          } else if (state.activeDrawerTab === 'records' && state.drawerRecordsMonth && state.drawerRecordsMonth !== state.currentMonth) {
-            await ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records', { force: true });
-          }
-        });
-        el.drawerSettingsBtn.addEventListener('click', () => { closeDrawer(); openSettingsModal(); });
 
         // Drawer Chart Month Switcher
         const switchDrawerChartMonth = (ym) => {
