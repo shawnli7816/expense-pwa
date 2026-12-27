@@ -1,9 +1,9 @@
 {
-  "id": "/expense-pwa/",
+  "id": "/expense-pwa/?app=shledger-v2",
   "name": "SH Ledger",
   "short_name": "SH Ledger",
   "description": "手機優先的個人收支記帳 PWA，串接 Google Apps Script 後端",
-  "start_url": "/expense-pwa/",
+  "start_url": "/expense-pwa/?app=shledger-v2",
   "scope": "/expense-pwa/",
   "display": "standalone",
   "orientation": "portrait",
