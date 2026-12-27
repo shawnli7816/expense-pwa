@@ -1978,6 +1978,27 @@
     .mini-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.82); }
     .mini-stat-value { font-size: 14px; font-weight: 700; margin-top: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22); }
 
+    .mini-stat.full-row {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+    }
+
+    .mini-stat.full-row .mini-stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .mini-stat.full-row .mini-stat-value {
+      margin-top: 0;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
     /* Quick Drawer Shortcut Row */
     .quick-shortcuts {
       display: grid;
@@ -3177,6 +3198,10 @@
                 <div class="mini-stat-label">當月支出</div>
                 <div id="summary-expense" class="mini-stat-value" style="color:#fda4af;">$0</div>
               </div>
+              <div class="mini-stat full-row">
+                <div class="mini-stat-label">當月結餘</div>
+                <div id="summary-balance" class="mini-stat-value" style="color:#ffffff;">$0</div>
+              </div>
             </div>
           </div>
 
@@ -3370,11 +3395,11 @@
         <button id="retry-btn" type="button">重試</button>
       </div>
 
-      <!-- 1. Monthly Summary Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
-      <section id="summary-card" class="summary-card" aria-label="當月收支結餘">
+      <!-- 1. Total Balance Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
+      <section id="summary-card" class="summary-card" aria-label="總收支結餘">
         <div class="day-header">
           <div class="day-title-group">
-            <span id="hero-month-heading">當月收支結餘</span>
+            <span id="hero-month-heading">總收支結餘</span>
           </div>
           <div class="day-controls">
             <div class="day-nav" aria-label="當日日期選擇">
@@ -4209,6 +4234,7 @@
         summaryCount: document.getElementById('summary-count'),
         summaryIncome: document.getElementById('summary-income'),
         summaryExpense: document.getElementById('summary-expense'),
+        summaryBalance: document.getElementById('summary-balance'),
 
         dailyExpenseTitle: document.getElementById('daily-expense-title'),
         dailyExpenseSubtotal: document.getElementById('daily-expense-subtotal'),
@@ -6153,7 +6179,7 @@
         const monthText = formatMonthLabel(state.currentMonth);
         if (el.monthLabel) el.monthLabel.textContent = monthText;
         if (el.monthPicker) el.monthPicker.value = state.currentMonth;
-        el.heroMonthHeading.textContent = '當月收支結餘';
+        el.heroMonthHeading.textContent = '總收支結餘';
         updateDrawerMonthBarsUI();
         el.dayPicker.value = state.selectedDate;
         el.dailyDatePicker.value = state.selectedDate;
@@ -6869,6 +6895,22 @@
         el.txListContainer.innerHTML = skel;
       }
 
+      function computeTotalOverallBalance() {
+        if (!Array.isArray(state.accounts) || state.accounts.length === 0) return null;
+        let totalLiquidBalance = 0;
+        let totalCardNetUsed = 0;
+        for (const acc of state.accounts) {
+          if (acc.type === 'card') {
+            const { adjustedUsed } = getCardCreditMetrics(acc);
+            const cardIncome = Number(acc.total_income) || 0;
+            totalCardNetUsed += (adjustedUsed - cardIncome);
+          } else {
+            totalLiquidBalance += getDisplayLiquidAccountMetrics(acc).balance;
+          }
+        }
+        return Math.round((totalLiquidBalance - totalCardNetUsed) * 100) / 100;
+      }
+
       function renderSummary() {
         let monthIncome = 0;
         let monthExpense = 0;
@@ -6888,9 +6930,10 @@
           }
         }
 
-        const monthBalance = monthIncome - monthExpense;
+        const totalOverall = computeTotalOverallBalance();
+        const heroBalanceVal = totalOverall !== null ? totalOverall : (monthIncome - monthExpense);
 
-        el.heroBalance.textContent = formatMoney(monthBalance);
+        el.heroBalance.textContent = formatMoney(heroBalanceVal);
         el.heroIncome.textContent = formatMoney(dayIncome);
         el.heroExpense.textContent = formatMoney(dayExpense);
         el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
@@ -7028,10 +7071,15 @@
           else monthExpense += r.amount;
         }
 
+        const monthBalance = Math.round((monthIncome - monthExpense) * 100) / 100;
         if (el.summaryMonthTitle) el.summaryMonthTitle.textContent = `${recordsLabel} 彙總（不含轉帳）`;
         if (el.summaryCount) el.summaryCount.textContent = `收支 ${monthNonTransferCount} 筆`;
         if (el.summaryIncome) el.summaryIncome.textContent = formatMoney(monthIncome);
         if (el.summaryExpense) el.summaryExpense.textContent = formatMoney(monthExpense);
+        if (el.summaryBalance) {
+          el.summaryBalance.textContent = formatMoney(monthBalance);
+          el.summaryBalance.style.color = monthBalance < 0 ? '#fda4af' : '#ffffff';
+        }
       }
 
       function renderTransactionList() {
