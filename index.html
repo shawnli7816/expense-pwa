@@ -6182,13 +6182,103 @@
         el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyExpenses.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true })).join('')}</div>`;
       }
 
+      function normalizeAcctNameKey(name) {
+        return String(name || '').trim().toLowerCase();
+      }
+
+      function getAllLoadedRecordsDedup() {
+        const dedup = new Map();
+        const addList = (list) => {
+          if (!Array.isArray(list)) return;
+          for (const rec of list) {
+            if (rec && rec.id) dedup.set(rec.id, rec);
+          }
+        };
+        addList(state.records);
+        addList(state.reconcileRecords);
+        for (const list of Object.values(state.drawerMonthCache || {})) {
+          addList(list);
+        }
+        return Array.from(dedup.values());
+      }
+
+      function getDisplayLiquidAccountMetrics(acc) {
+        const initialBalance = Math.round((Number(acc && acc.initial_balance) || 0) * 100) / 100;
+        if (!acc) {
+          return {
+            initial_balance: 0,
+            total_income: 0,
+            total_expense: 0,
+            transfer_in: 0,
+            transfer_out: 0,
+            balance: 0,
+            isSameNameCardIsolated: false
+          };
+        }
+
+        // 若銀行帳戶與信用卡同名（如銀行「玉山」與信用卡「玉山」），後端 accountStats 會把刷卡支出併進同名銀行；
+        // 前端於此依非刷卡交易與銀行轉帳重新彙總，避免把信用卡消費誤扣到銀行餘額。
+        const hasSameNameCard = acc.type === 'bank' && Boolean(findAccountByKey('card', acc.account_name));
+        if (!hasSameNameCard) {
+          return {
+            initial_balance: initialBalance,
+            total_income: Math.round((Number(acc.total_income) || 0) * 100) / 100,
+            total_expense: Math.round((Number(acc.total_expense) || 0) * 100) / 100,
+            transfer_in: Math.round((Number(acc.transfer_in) || 0) * 100) / 100,
+            transfer_out: Math.round((Number(acc.transfer_out) || 0) * 100) / 100,
+            balance: Math.round((Number(acc.balance) || 0) * 100) / 100,
+            isSameNameCardIsolated: false
+          };
+        }
+
+        const targetNorm = normalizeAcctNameKey(acc.account_name);
+        const allLoaded = getAllLoadedRecordsDedup();
+        let income = 0;
+        let expense = 0;
+        let transferIn = 0;
+        let transferOut = 0;
+
+        for (const r of allLoaded) {
+          const fromNorm = normalizeAcctNameKey(r.account);
+          const toNorm = normalizeAcctNameKey(r.transfer_to);
+          if (r.type === 'transfer') {
+            const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(String(r.note || ''));
+            if (fromNorm === targetNorm) {
+              transferOut += r.amount;
+            } else if (toNorm === targetNorm && !isCardPayNote) {
+              transferIn += r.amount;
+            }
+          } else if (fromNorm === targetNorm && !isCardPayment(r.payment_method)) {
+            if (r.type === 'income') income += r.amount;
+            else expense += r.amount;
+          }
+        }
+
+        income = Math.round(income * 100) / 100;
+        expense = Math.round(expense * 100) / 100;
+        transferIn = Math.round(transferIn * 100) / 100;
+        transferOut = Math.round(transferOut * 100) / 100;
+        const balance = Math.round((initialBalance + income - expense + transferIn - transferOut) * 100) / 100;
+
+        return {
+          initial_balance: initialBalance,
+          total_income: income,
+          total_expense: expense,
+          transfer_in: transferIn,
+          transfer_out: transferOut,
+          balance,
+          isSameNameCardIsolated: true
+        };
+      }
+
       function renderLiquidAccountCardHtml(acc, group, isSorting) {
-        const isNeg = acc.balance < 0;
-        const detailParts = [`初始 ${formatMoney(acc.initial_balance)}`];
-        if (acc.total_income > 0) detailParts.push(`收 ${formatMoney(acc.total_income)}`);
-        if (acc.total_expense > 0) detailParts.push(`支 ${formatMoney(acc.total_expense)}`);
-        if (acc.transfer_in > 0) detailParts.push(`轉入 ${formatMoney(acc.transfer_in)}`);
-        if (acc.transfer_out > 0) detailParts.push(`轉出 ${formatMoney(acc.transfer_out)}`);
+        const metrics = getDisplayLiquidAccountMetrics(acc);
+        const isNeg = metrics.balance < 0;
+        const detailParts = [`初始 ${formatMoney(metrics.initial_balance)}`];
+        if (metrics.total_income > 0) detailParts.push(`收 ${formatMoney(metrics.total_income)}`);
+        if (metrics.total_expense > 0) detailParts.push(`支 ${formatMoney(metrics.total_expense)}`);
+        if (metrics.transfer_in > 0) detailParts.push(`轉入 ${formatMoney(metrics.transfer_in)}`);
+        if (metrics.transfer_out > 0) detailParts.push(`轉出 ${formatMoney(metrics.transfer_out)}`);
 
         const actionHtml = isSorting
           ? `<button type="button" class="drag-handle-btn" data-drag-handle="true" data-drag-group="${group}" data-drag-key="${escapeHtml(acc.account_key)}" aria-label="按住拖曳調整 ${escapeHtml(acc.account_name)} 順序" title="按住拖曳排序">☰</button>`
@@ -6202,7 +6292,7 @@
                 <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(acc.account_name)}</span>
               </div>
               <div class="drawer-acct-right">
-                <span class="drawer-acct-bal ${isNeg ? 'negative' : ''} tabular">${formatMoney(acc.balance)}</span>
+                <span class="drawer-acct-bal ${isNeg ? 'negative' : ''} tabular">${formatMoney(metrics.balance)}</span>
                 ${actionHtml}
               </div>
             </div>
@@ -7148,9 +7238,10 @@
           el.recPaySource.innerHTML = `<option value="">尚未建立銀行或現金帳戶</option>`;
           return;
         }
-        el.recPaySource.innerHTML = sources.map((a) =>
-          `<option value="${escapeHtml(a.account_key)}">${getAccountTypeIcon(a.type)} ${escapeHtml(a.account_name)}（${escapeHtml(formatMoney(a.balance))}）</option>`
-        ).join('');
+        el.recPaySource.innerHTML = sources.map((a) => {
+          const bal = getDisplayLiquidAccountMetrics(a).balance;
+          return `<option value="${escapeHtml(a.account_key)}">${getAccountTypeIcon(a.type)} ${escapeHtml(a.account_name)}（${escapeHtml(formatMoney(bal))}）</option>`;
+        }).join('');
         if (!preferFirst && prevKey && sources.some((a) => a.account_key === prevKey)) {
           el.recPaySource.value = prevKey;
         } else {
@@ -7388,17 +7479,31 @@
         const acctObj = getSelectedReconcileAccountObj();
         const start = state.reconcileStartDate;
         const end = state.reconcileEndDate;
-        const baseMonths = listMonthsInRange(start, end);
-        const monthSet = new Set(baseMonths);
+        const isAllDates = !start && !end;
+        const monthSet = new Set();
 
-        // 信用卡對帳時一併補抓「上一整個帳單週期」涵蓋的月份，確保任何上期遞延至本期的消費都會被載入顯示
-        if (acctObj && acctObj.type === 'card' && start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
-          monthSet.add(shiftMonth(start.slice(0, 7), -1));
-          if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
-            const prevCycle = shiftBillingCycleRange(start, end, acctObj, -1);
-            if (prevCycle && prevCycle.start_date && prevCycle.end_date) {
-              for (const ym of listMonthsInRange(prevCycle.start_date, prevCycle.end_date)) {
-                monthSet.add(ym);
+        if (isAllDates) {
+          // 「全部日期」模式：載入近 12 個月（含當月）與已快取月份，避免只抓當月而遺漏跨月紀錄
+          const anchorYm = state.currentMonth || getTodayMonth();
+          for (let offset = -11; offset <= 0; offset++) {
+            monthSet.add(shiftMonth(anchorYm, offset));
+          }
+          for (const cachedYm of Object.keys(state.drawerMonthCache || {})) {
+            if (/^\d{4}-\d{2}$/.test(cachedYm)) monthSet.add(cachedYm);
+          }
+        } else {
+          for (const ym of listMonthsInRange(start, end)) {
+            monthSet.add(ym);
+          }
+          // 信用卡對帳時一併補抓「上一整個帳單週期」涵蓋的月份，確保任何上期遞延至本期的消費都會被載入顯示
+          if (acctObj && acctObj.type === 'card' && start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+            monthSet.add(shiftMonth(start.slice(0, 7), -1));
+            if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
+              const prevCycle = shiftBillingCycleRange(start, end, acctObj, -1);
+              if (prevCycle && prevCycle.start_date && prevCycle.end_date) {
+                for (const ym of listMonthsInRange(prevCycle.start_date, prevCycle.end_date)) {
+                  monthSet.add(ym);
+                }
               }
             }
           }
@@ -7412,14 +7517,31 @@
           return;
         }
 
+        // 若所有目標月份皆已有快取且非強制刷新，直接合併快取，免重複打 API
+        if (!forceFetch && months.every((ym) => ym === state.currentMonth || Array.isArray(state.drawerMonthCache[ym]))) {
+          const dedupCached = new Map();
+          for (const ym of months) {
+            const list = ym === state.currentMonth ? state.records : state.drawerMonthCache[ym];
+            for (const rec of (list || [])) dedupCached.set(rec.id, rec);
+          }
+          state.reconcileRecords = Array.from(dedupCached.values());
+          renderDrawerAccountOverview();
+          populateReconcilePaySourceSelect();
+          renderReconcileTab();
+          return;
+        }
+
         state.reconcileLoading = true;
         hideInlineError(el.recErrorBox);
         el.recListContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
 
         try {
-          const batches = await Promise.all(months.map((ym) => {
-            if (!forceFetch && ym === state.currentMonth) return Promise.resolve([...state.records]);
-            return fetchRecordsForMonthSilent(ym);
+          const batches = await Promise.all(months.map(async (ym) => {
+            if (!forceFetch && ym === state.currentMonth) return [...state.records];
+            if (!forceFetch && Array.isArray(state.drawerMonthCache[ym])) return [...state.drawerMonthCache[ym]];
+            const fetched = await fetchRecordsForMonthSilent(ym);
+            state.drawerMonthCache[ym] = fetched;
+            return fetched;
           }));
           const dedup = new Map();
           for (const list of batches) {
@@ -7432,27 +7554,31 @@
           state.reconcileRecords = [...state.records];
         } finally {
           state.reconcileLoading = false;
+          renderDrawerAccountOverview();
+          populateReconcilePaySourceSelect();
           renderReconcileTab();
         }
       }
 
       function getReconcileSignedAmount(record, accountObj) {
         if (!accountObj) return 0;
-        const acctName = accountObj.account_name;
+        const targetNorm = normalizeAcctNameKey(accountObj.account_name);
+        const fromNorm = normalizeAcctNameKey(record.account);
+        const toNorm = normalizeAcctNameKey(record.transfer_to);
         if (accountObj.type === 'card') {
           // 信用卡帳單金額：支出為正（計入應繳），退款／繳卡費轉入此卡為負（扣減已用額度）
           if (record.type === 'transfer') {
-            if (record.transfer_to === acctName) return -record.amount;
-            if (record.account === acctName) return record.amount;
+            if (toNorm === targetNorm) return -record.amount;
+            if (fromNorm === targetNorm) return record.amount;
             return 0;
           }
           return record.type === 'income' ? -record.amount : record.amount;
         }
         // 銀行／現金：收入與轉入為正，支出與轉出為負（若同名銀行轉入同名信用卡，對銀行屬轉出）
         if (record.type === 'transfer') {
-          if (record.account === acctName && record.transfer_to === acctName) return -record.amount;
-          if (record.transfer_to === acctName) return record.amount;
-          if (record.account === acctName) return -record.amount;
+          if (fromNorm === targetNorm && toNorm === targetNorm) return -record.amount;
+          if (toNorm === targetNorm) return record.amount;
+          if (fromNorm === targetNorm) return -record.amount;
           return 0;
         }
         return record.type === 'income' ? record.amount : -record.amount;
@@ -7462,6 +7588,7 @@
         if (!acctObj) return { acctObj: null, rangeRecords: [], visibleRecords: [] };
 
         const acctName = acctObj.account_name;
+        const targetNorm = normalizeAcctNameKey(acctName);
         const acctIsCard = acctObj.type === 'card';
         const start = state.reconcileStartDate;
         const end = state.reconcileEndDate;
@@ -7478,22 +7605,24 @@
         );
         for (const r of source) {
           let belongs = false;
+          const fromNorm = normalizeAcctNameKey(r.account);
+          const toNorm = normalizeAcctNameKey(r.transfer_to);
           if (r.type === 'transfer') {
             const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(String(r.note || ''));
             if (acctIsCard) {
               if (hasSameNameBankAndCard) {
                 // 同名銀行與信用卡共存時：信用卡僅認列「轉入此卡的繳卡費」（含同名銀行轉入同名卡），不誤計同名銀行的轉出或一般銀行轉入
-                belongs = (r.transfer_to === acctName) && (r.account === acctName || isCardPayNote);
+                belongs = (toNorm === targetNorm) && (fromNorm === targetNorm || isCardPayNote);
               } else {
-                belongs = (r.transfer_to === acctName || r.account === acctName);
+                belongs = (toNorm === targetNorm || fromNorm === targetNorm);
               }
             } else if (hasSameNameBankAndCard && acctObj.type === 'bank') {
               // 同名銀行與信用卡共存時：銀行認列所有由該銀行轉出的交易（含繳卡費），但排除他行轉入同名信用卡的繳卡費
-              belongs = (r.account === acctName) || (r.transfer_to === acctName && !isCardPayNote);
+              belongs = (fromNorm === targetNorm) || (toNorm === targetNorm && !isCardPayNote);
             } else {
-              belongs = (r.account === acctName || r.transfer_to === acctName);
+              belongs = (fromNorm === targetNorm || toNorm === targetNorm);
             }
-          } else if (r.account === acctName) {
+          } else if (fromNorm === targetNorm) {
             // 區分同名銀行／現金與同名信用卡（以 payment_method 判別）
             belongs = acctIsCard ? isCardPayment(r.payment_method) : !isCardPayment(r.payment_method);
           }
