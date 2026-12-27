@@ -2350,6 +2350,14 @@
       margin-bottom: 10px;
     }
 
+    .pay-toggle.mode-expense #pay-cash-btn { order: 1; }
+    .pay-toggle.mode-expense #pay-card-btn { order: 2; }
+    .pay-toggle.mode-expense #pay-bank-btn { order: 3; }
+
+    .pay-toggle.mode-income #pay-cash-btn { order: 1; }
+    .pay-toggle.mode-income #pay-bank-btn { order: 2; }
+    .pay-toggle.mode-income #pay-card-btn { order: 3; }
+
     .pay-btn {
       height: 38px;
       padding: 0 4px;
@@ -3877,13 +3885,13 @@
           <!-- Normal Payment & Account & Installment Panel -->
           <div id="normal-payment-panel" class="payment-panel">
             <span class="field-label">支付方式</span>
-            <div class="pay-toggle" role="radiogroup" aria-label="支付方式">
-              <button id="pay-cash-btn" class="pay-btn active-cash" type="button" role="radio" aria-checked="true" title="現金">💵 現金</button>
+            <div id="pay-toggle" class="pay-toggle mode-expense" role="radiogroup" aria-label="支付方式">
+              <button id="pay-cash-btn" class="pay-btn" type="button" role="radio" aria-checked="false" title="現金">💵 現金</button>
+              <button id="pay-card-btn" class="pay-btn active-card" type="button" role="radio" aria-checked="true" title="信用卡">💳 信用卡</button>
               <button id="pay-bank-btn" class="pay-btn" type="button" role="radio" aria-checked="false" title="銀行轉帳（帳戶扣款）" aria-label="銀行轉帳（帳戶扣款）">🏦 銀行轉帳</button>
-              <button id="pay-card-btn" class="pay-btn" type="button" role="radio" aria-checked="false" title="信用卡">💳 信用卡</button>
             </div>
 
-            <div id="tx-account-row" class="account-row hidden">
+            <div id="tx-account-row" class="account-row">
               <select id="tx-account" aria-label="選擇帳戶"></select>
             </div>
 
@@ -4367,7 +4375,7 @@
         currentMonth: getTodayMonth(),
         entryType: 'expense', // 'expense' | 'income' | 'transfer'
         transferMode: 'general', // 'general' | 'withdraw'
-        paymentMethod: PAY_METHODS.CASH,
+        paymentMethod: PAY_METHODS.CARD,
         editingCashAccount: '',
         installments: 1,
         isCustomInstallment: false,
@@ -4614,6 +4622,7 @@
         swapTransferBtn: document.getElementById('swap-transfer-btn'),
 
         normalPaymentPanel: document.getElementById('normal-payment-panel'),
+        payToggle: document.getElementById('pay-toggle'),
         payCashBtn: document.getElementById('pay-cash-btn'),
         payBankBtn: document.getElementById('pay-bank-btn'),
         payCardBtn: document.getElementById('pay-card-btn'),
@@ -5539,6 +5548,10 @@
 
       const MAIN_ENTRY_TYPE_ORDER = ['expense', 'income', 'transfer'];
 
+      function getDefaultPaymentMethodForEntryType(entryType) {
+        return entryType === 'income' ? PAY_METHODS.BANK : PAY_METHODS.CARD;
+      }
+
       function switchMainEntryType(nextType) {
         if (!nextType || state.entryType === nextType) return;
         closeCustomSelectMenu();
@@ -5548,16 +5561,23 @@
           state.selectedCategory = CATEGORIES.expense[0].name;
           state.selectedSubcategory = '';
           state.isCustomSubcategory = false;
+          if (!state.editingId) {
+            state.paymentMethod = getDefaultPaymentMethodForEntryType('expense');
+            state.installments = 1;
+            state.isCustomInstallment = false;
+            if (el.txAccount) el.txAccount.value = '';
+          }
         } else if (nextType === 'income') {
           state.entryType = 'income';
           state.isCustomCategory = false;
           state.selectedCategory = CATEGORIES.income[0].name;
           state.selectedSubcategory = '';
           state.isCustomSubcategory = false;
-          if (!state.editingId && state.paymentMethod === PAY_METHODS.CARD) {
-            state.paymentMethod = PAY_METHODS.BANK;
+          if (!state.editingId) {
+            state.paymentMethod = getDefaultPaymentMethodForEntryType('income');
             state.installments = 1;
             state.isCustomInstallment = false;
+            if (el.txAccount) el.txAccount.value = '';
           }
         } else if (nextType === 'transfer') {
           state.entryType = 'transfer';
@@ -8423,6 +8443,10 @@
         el.transferPanel.classList.toggle('hidden', !isTransfer);
         el.normalPaymentPanel.classList.toggle('hidden', isTransfer);
         el.categorySection.classList.toggle('hidden', isTransfer);
+        if (el.payToggle) {
+          el.payToggle.classList.toggle('mode-expense', !isIncome);
+          el.payToggle.classList.toggle('mode-income', isIncome);
+        }
 
         if (isTransfer) {
           updateTransferModeUI();
@@ -8506,6 +8530,8 @@
         state.selectedSubcategory = '';
         if (state.entryType !== 'transfer') {
           state.selectedCategory = CATEGORIES[state.entryType][0].name;
+          state.paymentMethod = getDefaultPaymentMethodForEntryType(state.entryType);
+          if (el.txAccount) el.txAccount.value = '';
         }
         state.installments = 1;
         state.isCustomInstallment = false;
@@ -10849,7 +10875,11 @@
             el.txNote.value = '';
             showToast(state.transferMode === 'withdraw' ? '已完成提款至現金（背景同步中）' : '已完成帳戶轉帳（背景同步中）', 'success');
           } else {
-            const keepAcct = el.txAccount.value;
+            const defaultMethod = getDefaultPaymentMethodForEntryType(state.entryType);
+            const prevMethod = state.paymentMethod;
+            const keepAcct = prevMethod === defaultMethod ? el.txAccount.value : '';
+            state.paymentMethod = defaultMethod;
+            if (prevMethod !== defaultMethod && el.txAccount) el.txAccount.value = '';
             el.txAmount.value = '';
             el.txNote.value = '';
             if (state.isCustomCategory) el.customCatInput.value = '';
@@ -10911,7 +10941,11 @@
             el.txNote.value = '';
             showToast(state.transferMode === 'withdraw' ? '已完成提款至現金' : '已完成帳戶轉帳', 'success');
           } else {
-            const keepAcct = el.txAccount.value;
+            const defaultMethod = getDefaultPaymentMethodForEntryType(state.entryType);
+            const prevMethod = state.paymentMethod;
+            const keepAcct = prevMethod === defaultMethod ? el.txAccount.value : '';
+            state.paymentMethod = defaultMethod;
+            if (prevMethod !== defaultMethod && el.txAccount) el.txAccount.value = '';
             el.txAmount.value = '';
             el.txNote.value = '';
             if (state.isCustomCategory) el.customCatInput.value = '';
