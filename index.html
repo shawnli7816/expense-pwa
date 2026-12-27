@@ -259,6 +259,7 @@
       flex-direction: column;
       overflow-x: hidden;
       overflow-y: auto;
+      touch-action: pan-y;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -330,6 +331,7 @@
       flex: 1;
       overflow-y: auto;
       overflow-x: hidden;
+      touch-action: pan-y;
       padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
       -webkit-overflow-scrolling: touch;
     }
@@ -4834,28 +4836,6 @@
         }
       }
 
-      function shouldIgnoreDrawerSwipeTarget(target, stopEl) {
-        let node = target && target.nodeType === 1 ? target : (target ? target.parentElement : null);
-        while (node && node !== stopEl) {
-          if (node.dataset && node.dataset.noSwipe === 'true') return true;
-          const tag = node.tagName ? node.tagName.toLowerCase() : '';
-          if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option') {
-            return true;
-          }
-          if (node.hasAttribute && (node.hasAttribute('data-drag-handle') || node.classList.contains('acct-drag-handle'))) {
-            return true;
-          }
-          if (node.scrollWidth > node.clientWidth + 2) {
-            const ovX = window.getComputedStyle(node).overflowX;
-            if (ovX === 'auto' || ovX === 'scroll' || ovX === 'overlay') {
-              return true;
-            }
-          }
-          node = node.parentElement;
-        }
-        return false;
-      }
-
       function triggerDrawerSwipeBoundaryBounce(direction) {
         const activePanel = Array.from(el.drawerPanels || []).find(
           (p) => p.dataset.drawerPanel === state.activeDrawerTab
@@ -4871,88 +4851,65 @@
       }
 
       function bindDrawerSwipeGesture() {
-        const container = el.drawerBody;
-        if (!container) return;
-
-        const SWIPE_MIN_X = 65;
-        const SWIPE_RATIO = 1.8;
-        const EDGE_GUARD_PX = 24;
-        const MAX_DURATION_MS = 900;
-
+        const SWIPE_MIN_X = 40;
         let tracking = false;
         let startX = 0;
         let startY = 0;
-        let startTime = 0;
-        let lastX = 0;
-        let lastY = 0;
 
-        container.addEventListener('touchstart', (e) => {
+        document.body.addEventListener('touchstart', (e) => {
           tracking = false;
-          if (!state.drawerOpen || !e.touches || e.touches.length !== 1) return;
-          if (state.sortingBankAccounts || state.sortingCardAccounts || container.classList.contains('dragging-active')) return;
+          if (!state.drawerOpen || !el.sideDrawer || !el.sideDrawer.classList.contains('open')) return;
+          if (state.sortingBankAccounts || state.sortingCardAccounts) return;
+          if (!e.touches || e.touches.length !== 1) return;
 
-          const touch = e.touches[0];
-          const vw = window.innerWidth || document.documentElement.clientWidth || 360;
-          // 避開螢幕左右邊緣，不干擾 Android 系統邊緣滑動返回
-          if (touch.clientX < EDGE_GUARD_PX || touch.clientX > vw - EDGE_GUARD_PX) return;
-          if (shouldIgnoreDrawerSwipeTarget(e.target, container)) return;
+          const targetEl = e.target && e.target.nodeType === 1
+            ? e.target
+            : (e.target ? e.target.parentElement : null);
+          if (!targetEl || !targetEl.closest('.drawer-body')) return;
+          if (targetEl.closest('input, select, textarea')) return;
 
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
           tracking = true;
-          startX = lastX = touch.clientX;
-          startY = lastY = touch.clientY;
-          startTime = Date.now();
         }, { passive: true });
 
-        container.addEventListener('touchmove', (e) => {
-          if (!tracking) return;
-          if (!e.touches || e.touches.length !== 1) {
-            tracking = false;
-            return;
-          }
-          if (shouldIgnoreDrawerSwipeTarget(e.target, container)) {
-            tracking = false;
-            return;
-          }
-          lastX = e.touches[0].clientX;
-          lastY = e.touches[0].clientY;
-        }, { passive: true });
-
-        container.addEventListener('touchcancel', () => {
+        document.body.addEventListener('touchcancel', () => {
           tracking = false;
         }, { passive: true });
 
-        container.addEventListener('touchend', (e) => {
+        document.body.addEventListener('touchend', (e) => {
           if (!tracking) return;
           tracking = false;
-          if (!state.drawerOpen) return;
+          if (!state.drawerOpen || !el.sideDrawer || !el.sideDrawer.classList.contains('open')) return;
 
           const touch = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
-          const endX = touch ? touch.clientX : lastX;
-          const endY = touch ? touch.clientY : lastY;
-          const deltaX = endX - startX;
-          const deltaY = endY - startY;
-          const elapsed = Date.now() - startTime;
+          if (!touch) return;
 
-          if (elapsed > MAX_DURATION_MS) return;
-          if (Math.abs(deltaX) <= SWIPE_MIN_X) return;
-          if (Math.abs(deltaX) <= Math.abs(deltaY) * SWIPE_RATIO) return;
+          const deltaX = touch.clientX - startX;
+          const deltaY = touch.clientY - startY;
 
-          const curIdx = DRAWER_TAB_ORDER.indexOf(state.activeDrawerTab);
-          if (curIdx === -1) return;
+          if (Math.abs(deltaX) > SWIPE_MIN_X && Math.abs(deltaX) > Math.abs(deltaY)) {
+            const curIdx = DRAWER_TAB_ORDER.indexOf(state.activeDrawerTab);
+            if (curIdx === -1) return;
 
-          if (deltaX < 0) {
-            // 往左滑：切到下一個分頁
-            if (curIdx < DRAWER_TAB_ORDER.length - 1) {
-              setDrawerTab(DRAWER_TAB_ORDER[curIdx + 1]);
+            if (deltaX < 0) {
+              // 往左滑：切到下一個分頁
+              if (curIdx < DRAWER_TAB_ORDER.length - 1) {
+                const nextTab = DRAWER_TAB_ORDER[curIdx + 1];
+                console.log('[SWIPE]', { deltaX, deltaY, nextTab });
+                setDrawerTab(nextTab);
+              } else {
+                triggerDrawerSwipeBoundaryBounce('left');
+              }
             } else {
-              triggerDrawerSwipeBoundaryBounce('left');
-            }
-          } else {
-            // 往右滑：切到上一個分頁
-            if (curIdx > 0) {
-              setDrawerTab(DRAWER_TAB_ORDER[curIdx - 1]);
-            } else {
-              triggerDrawerSwipeBoundaryBounce('right');
+              // 往右滑：切到上一個分頁
+              if (curIdx > 0) {
+                const nextTab = DRAWER_TAB_ORDER[curIdx - 1];
+                console.log('[SWIPE]', { deltaX, deltaY, nextTab });
+                setDrawerTab(nextTab);
+              } else {
+                triggerDrawerSwipeBoundaryBounce('right');
+              }
             }
           }
         }, { passive: true });
