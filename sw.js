@@ -1,11 +1,13 @@
-const CACHE_NAME = 'expense-pwa-v22';
+const CACHE_NAME = 'expense-pwa-v23';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
+  './icons/icon-192-maskable.png',
   './icons/icon-512.png',
+  './icons/icon-512-maskable.png',
   './icons/apple-touch-icon.png'
 ];
 
@@ -48,8 +50,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigation, cache-first with background refresh for static assets
-  if (request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // Network-first for HTML navigation & manifest.json so Chrome always reads fresh PWA metadata
+  if (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('manifest.json')) {
     event.respondWith(
       fetch(request)
         .then((response) => {
