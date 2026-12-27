@@ -1766,7 +1766,7 @@
       background-image: linear-gradient(135deg, var(--hero-c1) 0%, var(--hero-c2) 100%);
       color: #ffffff;
       border-radius: 22px;
-      padding: 18px 18px 15px;
+      padding: 18px;
       box-shadow: 0 12px 28px var(--hero-shadow);
       position: relative;
       overflow: hidden;
@@ -1791,11 +1791,11 @@
 
     .day-header {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
       position: relative;
       z-index: 1;
     }
@@ -1804,12 +1804,19 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 700;
       color: rgba(255, 255, 255, 0.92);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .day-controls { display: flex; align-items: center; gap: 5px; }
+    .day-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
 
     .day-nav {
       display: flex;
@@ -1857,19 +1864,19 @@
 
     .balance-row {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 13px;
+      align-items: center;
+      justify-content: flex-start;
+      margin: 2px 0 16px;
       position: relative;
       z-index: 1;
     }
 
     .balance-amount {
-      font-size: 33px;
+      font-size: 38px;
       font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      text-align: left;
     }
 
     .pill-tag {
@@ -1883,7 +1890,7 @@
 
     .summary-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       position: relative;
       z-index: 1;
@@ -1891,9 +1898,14 @@
 
     .summary-stat {
       background: rgba(255, 255, 255, 0.11);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 14px;
-      padding: 10px 12px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      min-width: 0;
     }
 
     .summary-stat-label {
@@ -1901,14 +1913,19 @@
       align-items: center;
       gap: 6px;
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.78);
-      margin-bottom: 2px;
+      line-height: 1.2;
+      color: rgba(255, 255, 255, 0.82);
     }
 
-    .stat-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .stat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
     .stat-dot.income { background: #34d399; }
     .stat-dot.expense { background: #fb7185; }
-    .summary-stat-value { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .summary-stat-value {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+    }
 
     .drawer-monthly-summary-card {
       --hero-c1: #134E4A;
@@ -3421,7 +3438,6 @@
 
         <div class="balance-row">
           <div id="hero-balance" class="balance-amount tabular">$0</div>
-          <span id="hero-count" class="pill-tag tabular">當月 0 筆</span>
         </div>
 
         <div class="summary-grid">
@@ -6936,7 +6952,7 @@
         el.heroBalance.textContent = formatMoney(heroBalanceVal);
         el.heroIncome.textContent = formatMoney(dayIncome);
         el.heroExpense.textContent = formatMoney(dayExpense);
-        el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
+        if (el.heroCount) el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
       }
 
       function renderExpensePieChart() {
