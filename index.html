@@ -1173,7 +1173,7 @@
     }
 
     .rec-metric-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
-    .rec-metric-val { font-size: 15px; font-weight: 800; margin-top: 2px; color: var(--text); }
+    .rec-metric-val { font-size: 15px; font-weight: 800; margin-top: 2px; color: var(--text); text-align: right; }
 
     .rec-diff-box {
       padding: 9px 11px;
@@ -9462,7 +9462,7 @@
             activeCount: activeVisibleRecords.length,
             initialBal: 0,
             scopeTag,
-            label: isCycleModeActive ? '消費總額（本期帳單）' : '消費總額',
+            label: isCycleModeActive ? '消費總額（當期帳單）' : '消費總額',
             valueText
           };
         }
