@@ -2,13 +2,15 @@
  * 輕記帳 Expense PWA — Google Apps Script 後端 (Code.gs)
  *
  * 試算表結構（首次執行會自動建立或補齊缺少的欄位標題，不影響既有資料）：
- * 1. Records (16 欄，既有前 13 欄維持不變，後方補齊選用欄)：
+ * 1. Records (20 欄，既有前 16 欄維持不變，後方補齊對帳與遞延欄)：
  *    id, date, type, category, amount, note, created_at,
  *    payment_method, account, installment_group_id, installment_info,
- *    tx_kind, transfer_to, subcategory, rule_id, first_installment_date
- * 2. Accounts (7 欄)：
+ *    tx_kind, transfer_to, subcategory, rule_id, first_installment_date,
+ *    reconciled, reconciled_at, period_label, deferred_billing_cycle
+ * 2. Accounts (9 欄，既有前 7 欄維持不變，後方補齊期初調整與排序欄)：
  *    account_name, type (bank / cash / card), initial_balance,
- *    bank_name, credit_limit, statement_day, payment_day
+ *    bank_name, credit_limit, statement_day, payment_day,
+ *    opening_adjustment, sort_order
  * 3. ReconcileState (13 欄，首次執行自動建立)：
  *    state_key, account_id, account_type, account_name, period_key,
  *    actual_amount, paid_flag, paid_at, paid_amount, payment_tx_id,
@@ -47,7 +49,11 @@ const RECORD_HEADERS = [
   'transfer_to',
   'subcategory',
   'rule_id',
-  'first_installment_date'
+  'first_installment_date',
+  'reconciled',
+  'reconciled_at',
+  'period_label',
+  'deferred_billing_cycle'
 ];
 
 const ACCOUNT_HEADERS = [
@@ -57,7 +63,9 @@ const ACCOUNT_HEADERS = [
   'bank_name',
   'credit_limit',
   'statement_day',
-  'payment_day'
+  'payment_day',
+  'opening_adjustment',
+  'sort_order'
 ];
 
 const RECONCILE_STATE_HEADERS = [
@@ -738,15 +746,28 @@ function doGet(e) {
       const creditLimit = Math.max(Number(row[accMap.credit_limit]) || 0, 0);
       const statementDay = type === 'card' ? normalizeDayOfMonth_(row[accMap.statement_day]) : '';
       const paymentDay = type === 'card' ? normalizeDayOfMonth_(row[paymentDayCol]) : '';
+      const rawOpeningAdj = row[accMap.opening_adjustment];
+      const openingAdjustment = type === 'card'
+        ? ((rawOpeningAdj !== '' && rawOpeningAdj !== null && rawOpeningAdj !== undefined && isFinite(Number(rawOpeningAdj)))
+          ? round2_(Number(rawOpeningAdj))
+          : round2_(initialBalance))
+        : 0;
+      const rawSortOrder = row[accMap.sort_order];
+      const sortOrder = (rawSortOrder !== '' && rawSortOrder !== null && rawSortOrder !== undefined && isFinite(Number(rawSortOrder)))
+        ? Number(rawSortOrder)
+        : null;
 
       rawAccounts.push({
         account_name: name,
         type: type,
         initial_balance: initialBalance,
+        opening_adjustment: openingAdjustment,
         bank_name: bankName,
         credit_limit: creditLimit,
         statement_day: statementDay,
-        payment_day: paymentDay
+        payment_day: paymentDay,
+        sort_order: sortOrder,
+        _rowIndex: i
       });
 
       if (type === 'card') {
@@ -795,6 +816,12 @@ function doGet(e) {
       const subcategory = String(row[recMap.subcategory] || '').trim();
       const ruleId = String(row[recMap.rule_id] || '').trim();
       const firstInstallmentDate = formatDateCell_(row[recMap.first_installment_date]);
+      const reconciled = parseBoolCell_(row[recMap.reconciled]);
+      const reconciledAt = row[recMap.reconciled_at] instanceof Date
+        ? row[recMap.reconciled_at].toISOString()
+        : String(row[recMap.reconciled_at] || '').trim();
+      const periodLabel = String(row[recMap.period_label] || '').trim();
+      const deferredBillingCycle = String(row[recMap.deferred_billing_cycle] || '').trim();
 
       // 累計帳戶收支與互轉
       if (recType === 'transfer') {
@@ -852,7 +879,11 @@ function doGet(e) {
           installment_group_id: instGroupId,
           installment_info: instInfo,
           rule_id: ruleId,
-          first_installment_date: firstInstallmentDate
+          first_installment_date: firstInstallmentDate,
+          reconciled: reconciled,
+          reconciled_at: reconciledAt,
+          period_label: periodLabel,
+          deferred_billing_cycle: deferredBillingCycle
         });
       }
     }
@@ -865,7 +896,15 @@ function doGet(e) {
       installmentGroups[groupId] = items;
     });
 
-    // 4. 組裝 Accounts 與信用卡同銀行共用額度總覽
+    // 4. 組裝 Accounts（支援 sort_order 排序與信用卡獨立額度＋期初差額調整）
+    rawAccounts.sort(function (a, b) {
+      const aHas = a.sort_order !== null && a.sort_order !== undefined;
+      const bHas = b.sort_order !== null && b.sort_order !== undefined;
+      if (aHas && bHas && a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      return a._rowIndex - b._rowIndex;
+    });
+
     const bankGroupMap = {}; // { [bankName]: { bank_name, credit_limit, used_credit, cards: [] } }
     const accounts = rawAccounts.map(function (acc) {
       const stats = accountStats[acc.account_name] || {
@@ -878,6 +917,7 @@ function doGet(e) {
         acc.initial_balance + stats.income - stats.expense + stats.transfer_in - stats.transfer_out
       );
       const cardUsed = round2_(cardUsedByAccount[acc.account_name] || 0);
+      const cardOpeningAdj = acc.type === 'card' ? round2_(acc.opening_adjustment || 0) : 0;
 
       if (acc.type === 'card') {
         const groupBank = acc.bank_name || acc.account_name;
@@ -894,13 +934,16 @@ function doGet(e) {
         if (acc.credit_limit > grp.credit_limit) {
           grp.credit_limit = acc.credit_limit;
         }
-        grp.used_credit = round2_(grp.used_credit + cardUsed);
+        grp.used_credit = round2_(grp.used_credit + cardUsed + cardOpeningAdj);
         grp.cards.push({
           account_name: acc.account_name,
+          credit_limit: acc.credit_limit,
           used_credit: cardUsed,
+          opening_adjustment: cardOpeningAdj,
           statement_day: acc.statement_day,
           payment_day: acc.payment_day,
-          payment_due_day: acc.payment_day
+          payment_due_day: acc.payment_day,
+          sort_order: acc.sort_order
         });
       }
 
@@ -908,11 +951,13 @@ function doGet(e) {
         account_name: acc.account_name,
         type: acc.type,
         initial_balance: acc.initial_balance,
+        opening_adjustment: cardOpeningAdj,
         bank_name: acc.bank_name,
         credit_limit: acc.credit_limit,
         statement_day: acc.statement_day,
         payment_day: acc.payment_day,
         payment_due_day: acc.payment_day,
+        sort_order: acc.sort_order,
         total_income: round2_(stats.income),
         total_expense: round2_(stats.expense),
         transfer_in: round2_(stats.transfer_in),
@@ -950,9 +995,12 @@ function doGet(e) {
  * POST (text/plain JSON):
  * - action: "add"                 新增收入／支出（信用卡分期期數 > 1 自動拆月為 N 筆）
  * - action: "transfer"            銀行／現金帳戶互轉（不計入收支與支出圓餅圖）
- * - action: "update"              編輯單筆紀錄（保留 id、created_at、分期欄位）
+ * - action: "update"              編輯單筆紀錄（支援帳單遞延 deferred_billing_cycle 與分期剩餘期數平分 redistribute_remaining）
  * - action: "delete"              刪除單筆或整組分期紀錄
- * - action: "saveAccount"         新增或更新 Accounts（支援 bank_name 與同銀行共用 credit_limit）
+ * - action: "saveAccount"         新增或更新 Accounts（支援各卡獨立 credit_limit、opening_adjustment、結帳日／繳款日與 sort_order）
+ * - action: "reorderAccounts"     依 account_name + type 批次更新 Accounts.sort_order
+ * - action: "deleteAccount"       依 account_name + type 精準刪除帳戶
+ * - action: "reconcile"           批次標記 Records 已對帳／取消對帳（寫入 reconciled、reconciled_at、period_label）
  * - action: "saveReconcileState"  跨裝置儲存對帳實際金額與已繳費狀態（含 payment_tx_id）
  * - action: "unmarkReconcilePaid" 取消已繳費標記，並依 payment_tx_id 精準刪除對應繳費紀錄
  * - action: "saveRule"            新增／編輯／啟停週期性支付規則（支援首期即生效與年付信用卡分期）
@@ -1196,6 +1244,7 @@ function doPost(e) {
       for (let i = 1; i < values.length; i++) {
         if (String(values[i][recMap.id]).trim() === targetId) {
           const rowNum = i + 1;
+          const origDate = formatDateCell_(values[i][recMap.date]);
           const existingInstGroup = String(values[i][recMap.installment_group_id] || '').trim();
           const finalTxKind = recType === 'transfer'
             ? 'transfer'
@@ -1215,9 +1264,54 @@ function doPost(e) {
               recType === 'transfer' ? '' : String(body.subcategory || '').trim()
             );
           }
+          if (Object.prototype.hasOwnProperty.call(body, 'deferred_billing_cycle')) {
+            recordsSheet.getRange(rowNum, recMap.deferred_billing_cycle + 1)
+              .setNumberFormat('@')
+              .setValue(recType === 'transfer' ? '' : String(body.deferred_billing_cycle || '').trim());
+          }
+
+          // 若編輯分期紀錄並勾選平分剩餘期數，僅重算同 installment_group_id 的剩餘未到期期數（date > 原消費日）
+          let redistributedCount = 0;
+          if (parseBoolCell_(body.redistribute_remaining) && existingInstGroup) {
+            const remTotal = Number(body.remaining_total);
+            if (!isFinite(remTotal) || remTotal < 0) {
+              return jsonResponse_({ ok: false, action: 'update', error: 'remaining_total 格式不正確' });
+            }
+            const refDate = origDate || date;
+            const remainingRows = [];
+            for (let j = 1; j < values.length; j++) {
+              if (j === i) continue;
+              const grpId = String(values[j][recMap.installment_group_id] || '').trim();
+              if (grpId !== existingInstGroup) continue;
+              const itemDate = formatDateCell_(values[j][recMap.date]);
+              if (itemDate && refDate && itemDate > refDate) {
+                remainingRows.push({ rowNum: j + 1, date: itemDate });
+              }
+            }
+            remainingRows.sort(function (a, b) {
+              const cmp = a.date.localeCompare(b.date);
+              return cmp !== 0 ? cmp : (a.rowNum - b.rowNum);
+            });
+            const remN = remainingRows.length;
+            if (remN > 0) {
+              const baseAmt = Math.floor(remTotal / remN);
+              const remainder = round2_(remTotal - baseAmt * remN);
+              for (let k = 0; k < remN; k++) {
+                const newAmt = (k === 0) ? round2_(baseAmt + remainder) : baseAmt;
+                recordsSheet.getRange(remainingRows[k].rowNum, recMap.amount + 1).setValue(newAmt);
+              }
+              redistributedCount = remN;
+            }
+          }
+
           SpreadsheetApp.flush();
 
-          return jsonResponse_({ ok: true, action: 'update', id: targetId });
+          return jsonResponse_({
+            ok: true,
+            action: 'update',
+            id: targetId,
+            redistributed_count: redistributedCount
+          });
         }
       }
 
@@ -1274,16 +1368,20 @@ function doPost(e) {
     }
 
     // =====================================================
-    // 5. action === "saveAccount"（支援 bank_name 與同銀行共用 credit_limit）
+    // 5. action === "saveAccount"（支援各卡獨立 credit_limit、opening_adjustment 與結帳／繳款日）
     // =====================================================
     if (action === 'saveAccount') {
       const accountName = String(body.account_name || '').trim();
       const originalName = String(body.original_account_name || body.original_name || '').trim();
       const type = normalizeAccountType_(body.type);
       const originalType = body.original_type ? normalizeAccountType_(body.original_type) : type;
-      const initialBalance = type === 'card' ? 0 : (Number(body.initial_balance) || 0);
+      const rawOpeningAdj = body.opening_adjustment !== undefined
+        ? body.opening_adjustment
+        : (type === 'card' ? body.initial_balance : 0);
+      const openingAdjustment = type === 'card' ? round2_(Number(rawOpeningAdj) || 0) : 0;
+      const initialBalance = type === 'card' ? openingAdjustment : (Number(body.initial_balance) || 0);
       const bankName = String(body.bank_name || '').trim();
-      let creditLimit = type === 'card' ? Math.max(Number(body.credit_limit) || 0, 0) : 0;
+      const creditLimit = type === 'card' ? Math.max(Number(body.credit_limit) || 0, 0) : 0;
 
       const rawStatementDay = body.statement_day;
       const rawPaymentDay = body.payment_day !== undefined ? body.payment_day : body.payment_due_day;
@@ -1293,8 +1391,8 @@ function doPost(e) {
       if (!accountName) {
         return jsonResponse_({ ok: false, action: 'saveAccount', error: '請輸入帳戶名稱' });
       }
-      if (!isFinite(initialBalance)) {
-        return jsonResponse_({ ok: false, action: 'saveAccount', error: '期初餘額格式不正確' });
+      if (!isFinite(initialBalance) || !isFinite(openingAdjustment)) {
+        return jsonResponse_({ ok: false, action: 'saveAccount', error: '期初餘額或期初差額調整格式不正確' });
       }
       if (!isFinite(creditLimit) || creditLimit < 0) {
         return jsonResponse_({ ok: false, action: 'saveAccount', error: '信用額度格式不正確' });
@@ -1313,25 +1411,16 @@ function doPost(e) {
       const lookupName = originalName || accountName;
 
       let existingRowNum = -1;
-      let existingBankLimit = 0;
+      let existingSortOrder = '';
 
       for (let i = 1; i < accValues.length; i++) {
         const curName = String(accValues[i][accMap.account_name] || '').trim();
         const curType = normalizeAccountType_(accValues[i][accMap.type]);
-        const curBank = String(accValues[i][accMap.bank_name] || '').trim();
-        const curLimit = Math.max(Number(accValues[i][accMap.credit_limit]) || 0, 0);
 
         if (curName === lookupName && curType === originalType) {
           existingRowNum = i + 1;
+          existingSortOrder = accValues[i][accMap.sort_order] !== undefined ? accValues[i][accMap.sort_order] : '';
         }
-        if (type === 'card' && bankName && curType === 'card' && curBank === bankName && curLimit > existingBankLimit) {
-          existingBankLimit = curLimit;
-        }
-      }
-
-      // 若新增同銀行第二張卡未填額度，自動沿用該銀行現有共用額度
-      if (type === 'card' && bankName && creditLimit === 0 && existingBankLimit > 0) {
-        creditLimit = existingBankLimit;
       }
 
       // 若改名後與同類型其他已存在帳戶重複，阻擋避免衝突
@@ -1345,6 +1434,11 @@ function doPost(e) {
         }
       }
 
+      const hasSortOrderField = Object.prototype.hasOwnProperty.call(body, 'sort_order')
+        && body.sort_order !== '' && body.sort_order !== null && body.sort_order !== undefined
+        && isFinite(Number(body.sort_order));
+      const finalSortOrder = hasSortOrderField ? Number(body.sort_order) : existingSortOrder;
+
       if (existingRowNum !== -1) {
         accountsSheet.getRange(existingRowNum, accMap.account_name + 1).setValue(accountName);
         accountsSheet.getRange(existingRowNum, accMap.type + 1).setValue(type);
@@ -1353,6 +1447,10 @@ function doPost(e) {
         accountsSheet.getRange(existingRowNum, accMap.credit_limit + 1).setValue(creditLimit);
         accountsSheet.getRange(existingRowNum, accMap.statement_day + 1).setValue(statementDay);
         accountsSheet.getRange(existingRowNum, paymentDayCol + 1).setValue(paymentDay);
+        accountsSheet.getRange(existingRowNum, accMap.opening_adjustment + 1).setValue(openingAdjustment);
+        if (hasSortOrderField) {
+          accountsSheet.getRange(existingRowNum, accMap.sort_order + 1).setValue(finalSortOrder);
+        }
 
         // 若帳戶更名，同步更新 Records 中的 account 與 transfer_to
         if (originalName && originalName !== accountName) {
@@ -1370,7 +1468,7 @@ function doPost(e) {
           }
         }
       } else {
-        const accRowWidth = Math.max(getMaxColWidth_(accMap, ACCOUNT_HEADERS.length), paymentDayCol + 1);
+        const accRowWidth = Math.max(getMaxColWidth_(accMap, ACCOUNT_HEADERS.length), paymentDayCol + 1, accHeaderRow.length);
         const newRow = new Array(accRowWidth).fill('');
         newRow[accMap.account_name] = accountName;
         newRow[accMap.type] = type;
@@ -1379,19 +1477,9 @@ function doPost(e) {
         newRow[accMap.credit_limit] = creditLimit;
         newRow[accMap.statement_day] = statementDay;
         newRow[paymentDayCol] = paymentDay;
+        newRow[accMap.opening_adjustment] = openingAdjustment;
+        newRow[accMap.sort_order] = finalSortOrder;
         accountsSheet.appendRow(newRow);
-      }
-
-      // 同銀行信用卡共用額度同步：若此卡設定了 bank_name 與 credit_limit > 0，同步更新該銀行其他卡片的 credit_limit
-      if (type === 'card' && bankName && creditLimit > 0) {
-        const latestAccValues = accountsSheet.getDataRange().getValues();
-        for (let i = 1; i < latestAccValues.length; i++) {
-          const curType = normalizeAccountType_(latestAccValues[i][accMap.type]);
-          const curBank = String(latestAccValues[i][accMap.bank_name] || '').trim();
-          if (curType === 'card' && curBank === bankName) {
-            accountsSheet.getRange(i + 1, accMap.credit_limit + 1).setValue(creditLimit);
-          }
-        }
       }
 
       SpreadsheetApp.flush();
@@ -1401,11 +1489,13 @@ function doPost(e) {
         account_name: accountName,
         type: type,
         initial_balance: initialBalance,
+        opening_adjustment: openingAdjustment,
         bank_name: bankName,
         credit_limit: creditLimit,
         statement_day: statementDay,
         payment_day: paymentDay,
-        payment_due_day: paymentDay
+        payment_due_day: paymentDay,
+        sort_order: finalSortOrder === '' ? null : Number(finalSortOrder)
       });
     }
 
@@ -1859,6 +1949,141 @@ function doPost(e) {
       }
 
       return jsonResponse_({ ok: false, action: 'deleteRule', error: '找不到對應的週期規則 id: ' + targetRuleId });
+    }
+
+    // =====================================================
+    // 10. action === "reorderAccounts"（依 account_name + type 跨裝置同步排序）
+    // =====================================================
+    if (action === 'reorderAccounts') {
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (items.length === 0) {
+        return jsonResponse_({ ok: false, action: 'reorderAccounts', error: '缺少排序項目 items' });
+      }
+
+      const orderMap = {};
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i] || {};
+        const name = String(it.account_name || '').trim();
+        if (!name || !it.type) continue;
+        const t = normalizeAccountType_(it.type);
+        const ord = isFinite(Number(it.sort_order)) ? Math.floor(Number(it.sort_order)) : i;
+        orderMap[t + '::' + name] = ord;
+      }
+
+      const accValues = accountsSheet.getDataRange().getValues();
+      if (accValues.length < 2) {
+        return jsonResponse_({ ok: true, action: 'reorderAccounts', updated_count: 0 });
+      }
+
+      const accMap = getHeaderMap_(accValues[0] || [], ACCOUNT_HEADERS);
+      let updatedCount = 0;
+
+      for (let i = 1; i < accValues.length; i++) {
+        const curName = String(accValues[i][accMap.account_name] || '').trim();
+        const curType = normalizeAccountType_(accValues[i][accMap.type]);
+        const key = curType + '::' + curName;
+        if (Object.prototype.hasOwnProperty.call(orderMap, key)) {
+          accountsSheet.getRange(i + 1, accMap.sort_order + 1).setValue(orderMap[key]);
+          updatedCount++;
+        }
+      }
+
+      SpreadsheetApp.flush();
+      return jsonResponse_({
+        ok: true,
+        action: 'reorderAccounts',
+        updated_count: updatedCount
+      });
+    }
+
+    // =====================================================
+    // 11. action === "deleteAccount"（依 account_name + type 精準刪除帳戶）
+    // =====================================================
+    if (action === 'deleteAccount') {
+      const accountName = String(body.account_name || '').trim();
+      const rawType = String(body.type || '').trim();
+      if (!accountName || !rawType) {
+        return jsonResponse_({ ok: false, action: 'deleteAccount', error: '缺少 account_name 或 type' });
+      }
+      const targetType = normalizeAccountType_(rawType);
+
+      const accValues = accountsSheet.getDataRange().getValues();
+      if (accValues.length < 2) {
+        return jsonResponse_({ ok: false, action: 'deleteAccount', error: '找不到對應帳戶：' + accountName });
+      }
+
+      const accMap = getHeaderMap_(accValues[0] || [], ACCOUNT_HEADERS);
+      for (let i = 1; i < accValues.length; i++) {
+        const curName = String(accValues[i][accMap.account_name] || '').trim();
+        const curType = normalizeAccountType_(accValues[i][accMap.type]);
+        if (curName === accountName && curType === targetType) {
+          accountsSheet.deleteRow(i + 1);
+          SpreadsheetApp.flush();
+          return jsonResponse_({
+            ok: true,
+            action: 'deleteAccount',
+            account_name: accountName,
+            type: targetType
+          });
+        }
+      }
+
+      return jsonResponse_({
+        ok: false,
+        action: 'deleteAccount',
+        error: '找不到對應帳戶（' + targetType + '）：' + accountName
+      });
+    }
+
+    // =====================================================
+    // 12. action === "reconcile"（批次標記 Records 已對帳／取消對帳）
+    // =====================================================
+    if (action === 'reconcile') {
+      const rawIds = Array.isArray(body.ids) ? body.ids : [];
+      const idSet = {};
+      let targetCount = 0;
+      for (let i = 0; i < rawIds.length; i++) {
+        const idStr = String(rawIds[i] || '').trim();
+        if (idStr && !idSet[idStr]) {
+          idSet[idStr] = true;
+          targetCount++;
+        }
+      }
+      if (targetCount === 0) {
+        return jsonResponse_({ ok: false, action: 'reconcile', error: '請提供至少一筆欲更新的紀錄 id' });
+      }
+
+      const reconciled = parseBoolCell_(body.reconciled);
+      const nowIso = reconciled ? new Date().toISOString() : '';
+      const periodLabel = reconciled ? String(body.period_label || '').trim() : '';
+
+      const recValues = recordsSheet.getDataRange().getValues();
+      if (recValues.length < 2) {
+        return jsonResponse_({ ok: false, action: 'reconcile', error: '找不到對應紀錄' });
+      }
+
+      const recMap = getHeaderMap_(recValues[0] || [], RECORD_HEADERS);
+      let updatedCount = 0;
+
+      for (let i = 1; i < recValues.length; i++) {
+        const rowId = String(recValues[i][recMap.id] || '').trim();
+        if (idSet[rowId]) {
+          const rowNum = i + 1;
+          recordsSheet.getRange(rowNum, recMap.reconciled + 1).setValue(reconciled);
+          recordsSheet.getRange(rowNum, recMap.reconciled_at + 1).setNumberFormat('@').setValue(nowIso);
+          recordsSheet.getRange(rowNum, recMap.period_label + 1).setNumberFormat('@').setValue(periodLabel);
+          updatedCount++;
+        }
+      }
+
+      SpreadsheetApp.flush();
+      return jsonResponse_({
+        ok: true,
+        action: 'reconcile',
+        reconciled: reconciled,
+        period_label: periodLabel,
+        updated_count: updatedCount
+      });
     }
 
     return jsonResponse_({ ok: false, action: action, error: '不支援的 action: ' + action });
