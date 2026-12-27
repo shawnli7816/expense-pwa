@@ -9438,6 +9438,15 @@
         const scopeTag = filterTag ? `${rangeTag}·${filterTag}` : rangeTag;
 
         const activeVisibleRecords = (visibleRecords || []).filter((r) => r._recDeferState !== 'deferred_out');
+        const cycle = isCard ? getAccountBillingCycle(acctObj) : null;
+        const hasCycle = Boolean(isCard && cycle && cycle.start_date && cycle.end_date);
+        const hasActiveRange = Boolean(state.reconcileStartDate && state.reconcileEndDate);
+        const isCycleModeActive = Boolean(
+          hasCycle &&
+          hasActiveRange &&
+          !state.reconcileCustomRange &&
+          !isPastYear
+        );
 
         if (isCard) {
           const matchedNet = Math.round(
@@ -9453,22 +9462,19 @@
             activeCount: activeVisibleRecords.length,
             initialBal: 0,
             scopeTag,
-            label: '消費總額',
+            label: isCycleModeActive ? '消費總額（本期帳單）' : '消費總額',
             valueText
           };
         }
 
         const liquidMetrics = getDisplayLiquidAccountMetrics(acctObj, { records: activeVisibleRecords });
-        const label = activeVisibleRecords.length === 0
-          ? `帳面餘額（期初 · ${scopeTag} 0 筆）`
-          : `帳面餘額（期初 + ${scopeTag}）`;
         return {
           bookBalance: liquidMetrics.balance,
           matchedNet: liquidMetrics.net,
           activeCount: activeVisibleRecords.length,
           initialBal: liquidMetrics.initial_balance,
           scopeTag,
-          label,
+          label: '帳面餘額',
           valueText: formatMoney(liquidMetrics.balance)
         };
       }
