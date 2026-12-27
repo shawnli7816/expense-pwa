@@ -262,9 +262,9 @@
     .side-drawer.open { transform: translateX(0); }
 
     .drawer-header {
-      display: flex;
+      display: grid;
+      grid-template-columns: 36px 1fr 36px;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
       padding: 13px 14px;
       background: var(--surface);
@@ -272,12 +272,23 @@
       flex-shrink: 0;
     }
 
+    .drawer-menu-icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--text);
+      justify-self: start;
+    }
+
     .drawer-title {
       margin: 0;
       min-width: 0;
-      flex: 1;
       font-size: 16px;
       font-weight: 800;
+      text-align: center;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -285,6 +296,7 @@
 
     .drawer-header .icon-btn {
       flex-shrink: 0;
+      justify-self: end;
     }
 
     .drawer-tabs {
@@ -3007,7 +3019,8 @@
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
   <aside id="side-drawer" class="side-drawer" role="dialog" aria-modal="true" aria-label="功能抽屜選單" aria-hidden="true">
     <div class="drawer-header">
-      <h2 class="drawer-title">☰ SH Ledger 帳務細項選單</h2>
+      <span class="drawer-menu-icon" aria-hidden="true">☰</span>
+      <h2 class="drawer-title">SH Ledger 帳務細項選單</h2>
       <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="關閉選單">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <path d="M18 6 6 18M6 6l12 12"/>
@@ -3920,7 +3933,7 @@
           { name: '交通', icon: '🚇', subs: ['捷運/公車', '計程車', '高鐵/台鐵', '加油', '停車/過路', '保養維修'] },
           { name: '購物', icon: '🛍️', subs: ['服飾鞋包', '3C電子', '美妝保養', '網購', '禮品', '配件'] },
           { name: '日用品', icon: '🧻', subs: ['超市量販', '清潔用品', '個人衛生', '文具雜貨', '寵物用品'] },
-          { name: '娛樂', icon: '🎬', subs: ['電影/串流', '遊戲', '旅遊住宿', '運動健身', '展覽演出', '聚會'] },
+          { name: '娛樂', icon: '🎬', subs: ['電影', '串流', '遊戲', '旅遊住宿', '運動健身', '展覽演出', '聚會'] },
           { name: '居家', icon: '🏠', subs: ['房租/房貸', '水電瓦斯', '管理費', '家具家電', '修繕清潔'] },
           { name: '醫療', icon: '💊', subs: ['門診', '藥局保健', '住院', '健檢', '醫療用品'] },
           { name: '學習', icon: '📚', subs: ['書籍雜誌', '線上課程', '補習學費', '考照檢定', '工具軟體'] },
