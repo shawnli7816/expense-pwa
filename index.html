@@ -338,6 +338,15 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drawer-panel.swipe-bounce-left {
+      transform: translateX(-10px);
+    }
+
+    .drawer-panel.swipe-bounce-right {
+      transform: translateX(10px);
     }
 
     .drawer-section {
@@ -4793,14 +4802,25 @@
         }
       }
 
+      const DRAWER_TAB_ORDER = ['accounts', 'chart', 'records', 'rules', 'reconcile'];
+
       function setDrawerTab(tabName) {
         ensureDrawerMonthDefaults();
         state.activeDrawerTab = tabName;
+        let activeBtn = null;
         el.drawerTabBtns.forEach((btn) => {
           const active = btn.dataset.drawerTab === tabName;
           btn.classList.toggle('active', active);
           btn.setAttribute('aria-selected', String(active));
+          if (active) activeBtn = btn;
         });
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          try {
+            activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+          } catch {
+            activeBtn.scrollIntoView(false);
+          }
+        }
         el.drawerPanels.forEach((panel) => {
           panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
         });
@@ -4812,6 +4832,130 @@
           ensureReconcileInitialized();
           loadReconcileRecords();
         }
+      }
+
+      function shouldIgnoreDrawerSwipeTarget(target, stopEl) {
+        let node = target && target.nodeType === 1 ? target : (target ? target.parentElement : null);
+        while (node && node !== stopEl) {
+          if (node.dataset && node.dataset.noSwipe === 'true') return true;
+          const tag = node.tagName ? node.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'option') {
+            return true;
+          }
+          if (node.hasAttribute && (node.hasAttribute('data-drag-handle') || node.classList.contains('acct-drag-handle'))) {
+            return true;
+          }
+          if (node.scrollWidth > node.clientWidth + 2) {
+            const ovX = window.getComputedStyle(node).overflowX;
+            if (ovX === 'auto' || ovX === 'scroll' || ovX === 'overlay') {
+              return true;
+            }
+          }
+          node = node.parentElement;
+        }
+        return false;
+      }
+
+      function triggerDrawerSwipeBoundaryBounce(direction) {
+        const activePanel = Array.from(el.drawerPanels || []).find(
+          (p) => p.dataset.drawerPanel === state.activeDrawerTab
+        );
+        if (!activePanel) return;
+        const cls = direction === 'left' ? 'swipe-bounce-left' : 'swipe-bounce-right';
+        activePanel.classList.remove('swipe-bounce-left', 'swipe-bounce-right');
+        void activePanel.offsetWidth;
+        activePanel.classList.add(cls);
+        setTimeout(() => {
+          activePanel.classList.remove(cls);
+        }, 170);
+      }
+
+      function bindDrawerSwipeGesture() {
+        const container = el.drawerBody;
+        if (!container) return;
+
+        const SWIPE_MIN_X = 65;
+        const SWIPE_RATIO = 1.8;
+        const EDGE_GUARD_PX = 24;
+        const MAX_DURATION_MS = 900;
+
+        let tracking = false;
+        let startX = 0;
+        let startY = 0;
+        let startTime = 0;
+        let lastX = 0;
+        let lastY = 0;
+
+        container.addEventListener('touchstart', (e) => {
+          tracking = false;
+          if (!state.drawerOpen || !e.touches || e.touches.length !== 1) return;
+          if (state.sortingBankAccounts || state.sortingCardAccounts || container.classList.contains('dragging-active')) return;
+
+          const touch = e.touches[0];
+          const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+          // 避開螢幕左右邊緣，不干擾 Android 系統邊緣滑動返回
+          if (touch.clientX < EDGE_GUARD_PX || touch.clientX > vw - EDGE_GUARD_PX) return;
+          if (shouldIgnoreDrawerSwipeTarget(e.target, container)) return;
+
+          tracking = true;
+          startX = lastX = touch.clientX;
+          startY = lastY = touch.clientY;
+          startTime = Date.now();
+        }, { passive: true });
+
+        container.addEventListener('touchmove', (e) => {
+          if (!tracking) return;
+          if (!e.touches || e.touches.length !== 1) {
+            tracking = false;
+            return;
+          }
+          if (shouldIgnoreDrawerSwipeTarget(e.target, container)) {
+            tracking = false;
+            return;
+          }
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        }, { passive: true });
+
+        container.addEventListener('touchcancel', () => {
+          tracking = false;
+        }, { passive: true });
+
+        container.addEventListener('touchend', (e) => {
+          if (!tracking) return;
+          tracking = false;
+          if (!state.drawerOpen) return;
+
+          const touch = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
+          const endX = touch ? touch.clientX : lastX;
+          const endY = touch ? touch.clientY : lastY;
+          const deltaX = endX - startX;
+          const deltaY = endY - startY;
+          const elapsed = Date.now() - startTime;
+
+          if (elapsed > MAX_DURATION_MS) return;
+          if (Math.abs(deltaX) <= SWIPE_MIN_X) return;
+          if (Math.abs(deltaX) <= Math.abs(deltaY) * SWIPE_RATIO) return;
+
+          const curIdx = DRAWER_TAB_ORDER.indexOf(state.activeDrawerTab);
+          if (curIdx === -1) return;
+
+          if (deltaX < 0) {
+            // 往左滑：切到下一個分頁
+            if (curIdx < DRAWER_TAB_ORDER.length - 1) {
+              setDrawerTab(DRAWER_TAB_ORDER[curIdx + 1]);
+            } else {
+              triggerDrawerSwipeBoundaryBounce('left');
+            }
+          } else {
+            // 往右滑：切到上一個分頁
+            if (curIdx > 0) {
+              setDrawerTab(DRAWER_TAB_ORDER[curIdx - 1]);
+            } else {
+              triggerDrawerSwipeBoundaryBounce('right');
+            }
+          }
+        }, { passive: true });
       }
 
       function openDrawer(tabName = '') {
@@ -10272,6 +10416,7 @@
         el.drawerTabBtns.forEach((btn) => {
           btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
         });
+        bindDrawerSwipeGesture();
 
         el.shortcutBtns.forEach((btn) => {
           btn.addEventListener('click', () => openDrawer(btn.dataset.openDrawerTab));
