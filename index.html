@@ -7119,13 +7119,7 @@
         }
 
         const optionsHtml = matching.map((acc) => {
-          let labelText;
-          if (acc.type === 'card') {
-            const { remaining } = getCardCreditMetrics(acc);
-            labelText = `${acc.account_name} · 剩 ${formatMoney(remaining)}`;
-          } else {
-            labelText = `${acc.account_name} · 餘額 ${formatMoney(acc.balance)}`;
-          }
+          const labelText = formatReconcileAccountOptionLabel(acc);
           return `<option value="${escapeHtml(acc.account_key)}">${escapeHtml(labelText)}</option>`;
         }).join('');
 
@@ -7464,8 +7458,7 @@
         return record.type === 'income' ? record.amount : -record.amount;
       }
 
-      function getReconcileMatchingRecords() {
-        const acctObj = getSelectedReconcileAccountObj();
+      function getReconcileMatchingRecordsForAccount(acctObj) {
         if (!acctObj) return { acctObj: null, rangeRecords: [], visibleRecords: [] };
 
         const acctName = acctObj.account_name;
@@ -7480,10 +7473,26 @@
           : state.records;
 
         const rangeRecords = [];
+        const hasSameNameBankAndCard = Boolean(
+          findAccountByKey('bank', acctName) && findAccountByKey('card', acctName)
+        );
         for (const r of source) {
           let belongs = false;
           if (r.type === 'transfer') {
-            belongs = (r.account === acctName || r.transfer_to === acctName);
+            const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(String(r.note || ''));
+            if (acctIsCard) {
+              if (hasSameNameBankAndCard) {
+                // 同名銀行與信用卡共存時：信用卡僅認列「轉入此卡的繳卡費」（含同名銀行轉入同名卡），不誤計同名銀行的轉出或一般銀行轉入
+                belongs = (r.transfer_to === acctName) && (r.account === acctName || isCardPayNote);
+              } else {
+                belongs = (r.transfer_to === acctName || r.account === acctName);
+              }
+            } else if (hasSameNameBankAndCard && acctObj.type === 'bank') {
+              // 同名銀行與信用卡共存時：銀行認列所有由該銀行轉出的交易（含繳卡費），但排除他行轉入同名信用卡的繳卡費
+              belongs = (r.account === acctName) || (r.transfer_to === acctName && !isCardPayNote);
+            } else {
+              belongs = (r.account === acctName || r.transfer_to === acctName);
+            }
           } else if (r.account === acctName) {
             // 區分同名銀行／現金與同名信用卡（以 payment_method 判別）
             belongs = acctIsCard ? isCardPayment(r.payment_method) : !isCardPayment(r.payment_method);
@@ -7528,6 +7537,96 @@
         });
 
         return { acctObj, rangeRecords, visibleRecords };
+      }
+
+      function getReconcileMatchingRecords() {
+        return getReconcileMatchingRecordsForAccount(getSelectedReconcileAccountObj());
+      }
+
+      function getReconcileBookMetricsForAccount(acctObj, precomputedVisible = null) {
+        if (!acctObj) {
+          return {
+            bookBalance: 0,
+            matchedNet: 0,
+            activeCount: 0,
+            initialBal: 0,
+            scopeTag: '',
+            label: '帳面餘額',
+            valueText: '$0'
+          };
+        }
+        const visibleRecords = Array.isArray(precomputedVisible)
+          ? precomputedVisible
+          : getReconcileMatchingRecordsForAccount(acctObj).visibleRecords;
+        const isCard = acctObj.type === 'card';
+        const isAllDates = !state.reconcileStartDate && !state.reconcileEndDate;
+        const filterTag = state.reconcileFilter === 'unreconciled'
+          ? '未對帳'
+          : (state.reconcileFilter === 'reconciled' ? '已對帳' : '');
+        const rangeTag = isAllDates
+          ? '全部日期'
+          : (isCard && !state.reconcileCustomRange ? '本期帳單' : '篩選區間');
+        const scopeTag = filterTag ? `${rangeTag}·${filterTag}` : rangeTag;
+
+        const activeVisibleRecords = (visibleRecords || []).filter((r) => r._recDeferState !== 'deferred_out');
+        const matchedNet = Math.round(
+          activeVisibleRecords.reduce((sum, r) => sum + getReconcileSignedAmount(r, acctObj), 0) * 100
+        ) / 100;
+
+        if (isCard) {
+          const bookBalance = activeVisibleRecords.length === 0 ? 0 : matchedNet;
+          const valueText = activeVisibleRecords.length === 0
+            ? '$0'
+            : (matchedNet < 0 ? `溢繳 ${formatMoney(Math.abs(matchedNet))}` : formatMoney(matchedNet));
+          return {
+            bookBalance,
+            matchedNet,
+            activeCount: activeVisibleRecords.length,
+            initialBal: 0,
+            scopeTag,
+            label: `帳面餘額（${scopeTag}）`,
+            valueText
+          };
+        }
+
+        const initialBal = Math.round((Number(acctObj.initial_balance) || 0) * 100) / 100;
+        const bookBalance = Math.round((initialBal + matchedNet) * 100) / 100;
+        const label = activeVisibleRecords.length === 0
+          ? `帳面餘額（期初 · ${scopeTag} 0 筆）`
+          : `帳面餘額（期初 + ${scopeTag}）`;
+        return {
+          bookBalance,
+          matchedNet,
+          activeCount: activeVisibleRecords.length,
+          initialBal,
+          scopeTag,
+          label,
+          valueText: formatMoney(bookBalance)
+        };
+      }
+
+      function formatReconcileAccountOptionLabel(acc) {
+        if (!acc) return '';
+        if (acc.type === 'card') {
+          const { remaining } = getCardCreditMetrics(acc);
+          return `${acc.account_name} · 剩 ${formatMoney(remaining)}`;
+        }
+        const metrics = getReconcileBookMetricsForAccount(acc);
+        return `${acc.account_name} · 餘額 ${metrics.valueText}`;
+      }
+
+      function syncReconcileAccountOptionLabels() {
+        if (!el.recAccountSelect) return;
+        const options = el.recAccountSelect.querySelectorAll('option[value]');
+        for (const opt of options) {
+          if (!opt.value) continue;
+          const acc = findAccountByKey(opt.value);
+          if (!acc) continue;
+          const nextLabel = formatReconcileAccountOptionLabel(acc);
+          if (opt.textContent !== nextLabel) {
+            opt.textContent = nextLabel;
+          }
+        }
       }
 
       function syncReconcilePayCardBox(acctObj, checkedSum = 0) {
@@ -7600,19 +7699,10 @@
           return;
         }
 
-        const isCard = acctObj.type === 'card';
-        if (isCard) {
-          const { limit, adjustedUsed, remaining } = getCardCreditMetrics(acctObj);
-          el.recBookLabel.textContent = limit > 0
-            ? `已用額度（剩 ${formatMoney(remaining)}）`
-            : '已用額度';
-          el.recBookVal.textContent = adjustedUsed < 0
-            ? `溢繳 ${formatMoney(Math.abs(adjustedUsed))}`
-            : formatMoney(adjustedUsed);
-        } else {
-          el.recBookLabel.textContent = '帳面餘額';
-          el.recBookVal.textContent = formatMoney(acctObj.balance);
-        }
+        const metrics = getReconcileBookMetricsForAccount(acctObj, visibleRecords);
+        el.recBookLabel.textContent = metrics.label;
+        el.recBookVal.textContent = metrics.valueText;
+        syncReconcileAccountOptionLabels();
 
         let reconciledSum = 0;
         let checkedSum = 0;
