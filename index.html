@@ -2039,8 +2039,21 @@
       transition: background-color 0.35s ease;
     }
 
+    .mini-stat:not(.full-row) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
     .mini-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.82); }
     .mini-stat-value { font-size: 14px; font-weight: 700; margin-top: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22); }
+
+    .mini-stat:not(.full-row) .mini-stat-label,
+    .mini-stat:not(.full-row) .mini-stat-value {
+      text-align: center;
+    }
 
     .mini-stat.full-row {
       grid-column: 1 / -1;
