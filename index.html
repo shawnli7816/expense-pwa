@@ -120,7 +120,7 @@
     .app-shell {
       max-width: 520px;
       margin: 0 auto;
-      padding-bottom: calc(36px + var(--safe-bottom));
+      padding-bottom: 12px;
     }
 
     /* Sticky Top Header */
@@ -222,6 +222,7 @@
     }
 
     .icon-btn:active { transform: scale(0.94); background: var(--bg); }
+    .icon-btn:disabled { opacity: 0.72; cursor: wait; }
     .icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
 
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -1745,6 +1746,51 @@
       color: #991b1b;
       font-weight: 600;
       flex-shrink: 0;
+    }
+
+    .status-banner.pending-sync {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .status-banner.pending-sync button {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .status-banner.pending-sync button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .pending-sync-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .pending-sync-sub {
+      font-size: 11.5px;
+      color: #b45309;
+      opacity: 0.9;
+    }
+
+    .tx-badge.pending {
+      background: #fffbeb;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+
+    .last-sync-footer {
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #94a3b8;
+      padding: 6px 8px max(16px, env(safe-area-inset-bottom));
+      user-select: none;
     }
 
     @property --hero-c1 {
@@ -3415,6 +3461,15 @@
         <button id="retry-btn" type="button">重試</button>
       </div>
 
+      <!-- Pending Optimistic Sync Queue Banner -->
+      <div id="pending-sync-banner" class="status-banner pending-sync hidden" role="status" aria-live="polite">
+        <div class="pending-sync-info">
+          <span id="pending-sync-text">⏳ 待同步（0 筆）</span>
+          <span id="pending-sync-sub" class="pending-sync-sub"></span>
+        </div>
+        <button id="pending-sync-retry-btn" type="button">立即重送</button>
+      </div>
+
       <!-- 1. Total Balance Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
       <section id="summary-card" class="summary-card" aria-label="總收支結餘">
         <div class="day-header">
@@ -3669,6 +3724,9 @@
 
         <div id="daily-expense-container"></div>
       </section>
+
+      <!-- Last Sync Status Footer -->
+      <footer id="last-sync-footer" class="last-sync-footer tabular" aria-live="polite">最後同步至 Sheet：尚未同步</footer>
     </main>
   </div>
 
@@ -3986,7 +4044,10 @@
         collapsedCashAccounts: 'collapsed_cash_accounts',
         collapsedCardAccounts: 'collapsed_card_accounts',
         accountOrderBankCash: 'account_order_bank_cash',
-        accountOrderCard: 'account_order_card'
+        accountOrderCard: 'account_order_card',
+        snapshotCache: 'sh_ledger_swr_cache_v1',
+        pendingQueue: 'sh_ledger_pending_tx_queue_v1',
+        lastSyncAt: 'sh_ledger_last_sync_at'
       };
 
       const PAY_METHODS = {
@@ -4130,8 +4191,18 @@
         activeChartCategory: null,
         pendingDeleteRecord: null,
         pendingRedistPayload: null,
-        pendingRedistMeta: null
+        pendingRedistMeta: null,
+        serverBaseline: null,
+        pendingTxQueue: [],
+        flushingPendingQueue: false,
+        manualRefreshing: false,
+        syncingSheetCount: 0,
+        lastSyncAt: '',
+        fetchMonthSeq: 0
       };
+
+      const inFlightClientIds = new Set();
+      let pendingFlushPromise = null;
 
       // DOM Elements
       const el = {
@@ -4236,6 +4307,11 @@
         errorBanner: document.getElementById('error-banner'),
         errorBannerText: document.getElementById('error-banner-text'),
         retryBtn: document.getElementById('retry-btn'),
+        pendingSyncBanner: document.getElementById('pending-sync-banner'),
+        pendingSyncText: document.getElementById('pending-sync-text'),
+        pendingSyncSub: document.getElementById('pending-sync-sub'),
+        pendingSyncRetryBtn: document.getElementById('pending-sync-retry-btn'),
+        lastSyncFooter: document.getElementById('last-sync-footer'),
 
         summaryCard: document.getElementById('summary-card'),
         heroMonthHeading: document.getElementById('hero-month-heading'),
@@ -4653,12 +4729,25 @@
           return;
         }
 
-        if (targetTab === 'chart') {
-          state.drawerChartLoading = true;
-          el.chartContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
-        } else if (targetTab === 'records') {
-          state.drawerRecordsLoading = true;
-          el.txListContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+        // 快取優先：若 localStorage 已有該月快取，先立即渲染，再背景同步最新試算表資料
+        const snapCache = loadSnapshotCache();
+        const cachedMonthEntry = snapCache && snapCache.months && snapCache.months[targetYm];
+        const hasDiskCache = Boolean(cachedMonthEntry && Array.isArray(cachedMonthEntry.records));
+        if (hasDiskCache && !force) {
+          state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(
+            cachedMonthEntry.records.map(normalizeRecord),
+            targetYm
+          );
+          if (targetTab === 'chart') renderExpensePieChart();
+          else if (targetTab === 'records') renderTransactionList();
+        } else {
+          if (targetTab === 'chart') {
+            state.drawerChartLoading = true;
+            el.chartContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+          } else if (targetTab === 'records') {
+            state.drawerRecordsLoading = true;
+            el.txListContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+          }
         }
 
         try {
@@ -4671,13 +4760,16 @@
           const json = JSON.parse(text);
           const { rawRecords, rawGroups } = parseGasPayload(json);
           const normalized = rawRecords.map(normalizeRecord);
-          state.drawerMonthCache[targetYm] = normalized;
+          saveMonthRecordsOnlyToLocalCache(targetYm, normalized, rawGroups);
+          state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(normalized, targetYm);
           if (rawGroups && typeof rawGroups === 'object') {
             state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
           }
         } catch (err) {
           console.error(`Drawer month load error (${targetYm}):`, err);
-          showToast(`[GET ${targetYm}] ${err.message || '載入該月資料失敗'}`, 'error');
+          if (!hasDiskCache) {
+            showToast(`[GET ${targetYm}] ${err.message || '載入該月資料失敗'}`, 'error');
+          }
         } finally {
           if (targetTab === 'chart') state.drawerChartLoading = false;
           else if (targetTab === 'records') state.drawerRecordsLoading = false;
@@ -4766,6 +4858,25 @@
           state.accountOrderCard = Array.isArray(parsedCard) ? parsedCard.map(String) : [];
         } catch {
           state.accountOrderCard = [];
+        }
+        try {
+          const rawPending = localStorage.getItem(STORAGE_KEYS.pendingQueue);
+          const parsedPending = rawPending ? JSON.parse(rawPending) : [];
+          state.pendingTxQueue = Array.isArray(parsedPending)
+            ? parsedPending
+                .filter((item) => item && item.client_id && item.payload)
+                .map((item) => ({
+                  ...item,
+                  status: item.status === 'syncing' ? 'pending' : (item.status || 'pending')
+                }))
+            : [];
+        } catch {
+          state.pendingTxQueue = [];
+        }
+        try {
+          state.lastSyncAt = String(localStorage.getItem(STORAGE_KEYS.lastSyncAt) || '').trim();
+        } catch {
+          state.lastSyncAt = '';
         }
       }
 
@@ -5279,6 +5390,9 @@
         localStorage.removeItem(STORAGE_KEYS.collapsedCardAccounts);
         localStorage.removeItem(STORAGE_KEYS.accountOrderBankCash);
         localStorage.removeItem(STORAGE_KEYS.accountOrderCard);
+        localStorage.removeItem(STORAGE_KEYS.snapshotCache);
+        localStorage.removeItem(STORAGE_KEYS.pendingQueue);
+        localStorage.removeItem(STORAGE_KEYS.lastSyncAt);
         state.apiUrl = '';
         state.token = '';
         state.records = [];
@@ -5287,6 +5401,13 @@
         state.creditBanks = [];
         state.recurringRules = [];
         state.installmentGroups = {};
+        state.serverBaseline = null;
+        state.pendingTxQueue = [];
+        state.lastSyncAt = '';
+        state.syncingSheetCount = 0;
+        inFlightClientIds.clear();
+        renderPendingSyncBanner();
+        renderLastSyncFooter();
         state.collapsedBankAccounts = false;
         state.collapsedCashAccounts = false;
         state.collapsedCardAccounts = false;
@@ -5408,7 +5529,9 @@
           reconciled: parseBool(raw.reconciled ?? raw.is_reconciled ?? raw.Reconciled, false),
           reconciled_at: String(raw.reconciled_at ?? raw.reconciledAt ?? '').trim(),
           period_label: String(raw.period_label ?? raw.reconcile_period ?? raw.reconciled_period ?? '').trim(),
-          deferred_billing_cycle: String(raw.deferred_billing_cycle ?? raw.deferredBillingCycle ?? '').trim()
+          deferred_billing_cycle: String(raw.deferred_billing_cycle ?? raw.deferredBillingCycle ?? '').trim(),
+          client_id: String(raw.client_id ?? raw.clientId ?? '').trim(),
+          _pending: Boolean(raw._pending)
         };
       }
 
@@ -5644,21 +5767,595 @@
         return sortAccountsBySavedOrder(merged);
       }
 
-      async function fetchMonthRecords(month = state.currentMonth) {
-        if (!state.apiUrl || !state.token) return;
+      // =====================================================
+      // SWR Local Cache & Optimistic Pending Sync Queue
+      // =====================================================
+      function formatLastSyncTimestamp(dt = new Date()) {
+        const d = (dt instanceof Date && !Number.isNaN(dt.getTime())) ? dt : new Date();
+        return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
 
-        state.loading = true;
+      function renderLastSyncFooter() {
+        if (!el.lastSyncFooter) return;
+        const isSyncing = Boolean(
+          state.syncingSheetCount > 0 ||
+          state.flushingPendingQueue ||
+          state.manualRefreshing ||
+          inFlightClientIds.size > 0
+        );
+        if (isSyncing) {
+          el.lastSyncFooter.textContent = '正在同步至 Sheet…';
+          return;
+        }
+        const pendingCount = Array.isArray(state.pendingTxQueue) ? state.pendingTxQueue.length : 0;
+        if (pendingCount > 0) {
+          const prevLabel = state.lastSyncAt || '尚未同步';
+          el.lastSyncFooter.textContent = `待同步（${pendingCount} 筆）｜上次成功：${prevLabel}`;
+          return;
+        }
+        el.lastSyncFooter.textContent = `最後同步至 Sheet：${state.lastSyncAt || '尚未同步'}`;
+      }
+
+      function recordLastSyncSuccess() {
+        const ts = formatLastSyncTimestamp(new Date());
+        state.lastSyncAt = ts;
+        try {
+          localStorage.setItem(STORAGE_KEYS.lastSyncAt, ts);
+        } catch {
+          // ignore storage quota errors
+        }
+        renderLastSyncFooter();
+      }
+
+      function generateClientId() {
+        return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function addMonthsSafeClient(dateStr, monthsToAdd) {
+        const parts = String(dateStr || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return dateStr;
+        const totalMonths = parts[0] * 12 + (parts[1] - 1) + monthsToAdd;
+        const targetYear = Math.floor(totalMonths / 12);
+        const targetMonthIdx = ((totalMonths % 12) + 12) % 12;
+        const maxDay = new Date(targetYear, targetMonthIdx + 1, 0).getDate();
+        const targetDay = Math.min(parts[2], maxDay);
+        return `${targetYear}-${pad2(targetMonthIdx + 1)}-${pad2(targetDay)}`;
+      }
+
+      function loadSnapshotCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.snapshotCache);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === 'object') ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function pruneSnapshotMonths(monthsMap, maxKeep = 6) {
+        if (!monthsMap || typeof monthsMap !== 'object') return {};
+        const entries = Object.entries(monthsMap)
+          .filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && v && Array.isArray(v.records))
+          .sort((a, b) => (Number(b[1].savedAt) || 0) - (Number(a[1].savedAt) || 0))
+          .slice(0, maxKeep);
+        return Object.fromEntries(entries);
+      }
+
+      function saveSnapshotToLocalCache(month, snapshot) {
+        try {
+          const prev = loadSnapshotCache() || {};
+          const months = { ...(prev.months || {}) };
+          if (/^\d{4}-\d{2}$/.test(month) && Array.isArray(snapshot.records)) {
+            months[month] = {
+              savedAt: Date.now(),
+              records: snapshot.records
+            };
+          }
+          const next = {
+            savedAt: Date.now(),
+            accounts: Array.isArray(snapshot.accounts) ? snapshot.accounts : (prev.accounts || []),
+            creditBanks: Array.isArray(snapshot.creditBanks) ? snapshot.creditBanks : (prev.creditBanks || []),
+            recurringRules: Array.isArray(snapshot.recurringRules) ? snapshot.recurringRules : (prev.recurringRules || []),
+            installmentGroups: (snapshot.installmentGroups && typeof snapshot.installmentGroups === 'object')
+              ? snapshot.installmentGroups
+              : (prev.installmentGroups || {}),
+            months: pruneSnapshotMonths(months, 6)
+          };
+          localStorage.setItem(STORAGE_KEYS.snapshotCache, JSON.stringify(next));
+        } catch {
+          // ignore localStorage quota errors
+        }
+      }
+
+      function saveMonthRecordsOnlyToLocalCache(month, records, rawGroups) {
+        if (!/^\d{4}-\d{2}$/.test(month) || !Array.isArray(records)) return;
+        try {
+          const prev = loadSnapshotCache() || {};
+          const months = { ...(prev.months || {}) };
+          months[month] = { savedAt: Date.now(), records };
+          const nextGroups = (rawGroups && typeof rawGroups === 'object')
+            ? { ...(prev.installmentGroups || {}), ...rawGroups }
+            : (prev.installmentGroups || {});
+          const next = {
+            ...prev,
+            savedAt: Date.now(),
+            installmentGroups: nextGroups,
+            months: pruneSnapshotMonths(months, 6)
+          };
+          localStorage.setItem(STORAGE_KEYS.snapshotCache, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      function persistPendingTxQueue() {
+        try {
+          if (!Array.isArray(state.pendingTxQueue) || state.pendingTxQueue.length === 0) {
+            localStorage.removeItem(STORAGE_KEYS.pendingQueue);
+          } else {
+            localStorage.setItem(STORAGE_KEYS.pendingQueue, JSON.stringify(state.pendingTxQueue));
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      function renderPendingSyncBanner() {
+        renderLastSyncFooter();
+        if (!el.pendingSyncBanner) return;
+        const queue = Array.isArray(state.pendingTxQueue) ? state.pendingTxQueue : [];
+        if (queue.length === 0) {
+          el.pendingSyncBanner.classList.add('hidden');
+          return;
+        }
+        const syncingCount = queue.filter((q) => inFlightClientIds.has(q.client_id) || q.status === 'syncing').length;
+        const failedItems = queue.filter((q) => q.status === 'failed');
+        el.pendingSyncBanner.classList.remove('hidden');
+        if (syncingCount > 0 && failedItems.length === 0) {
+          el.pendingSyncText.textContent = `⏳ 正在背景同步（${queue.length} 筆）...`;
+          el.pendingSyncSub.textContent = '已先更新畫面結餘與明細，同步完成將自動消除';
+          el.pendingSyncRetryBtn.disabled = true;
+          el.pendingSyncRetryBtn.textContent = '同步中...';
+        } else {
+          el.pendingSyncText.textContent = `⏳ 待同步（${queue.length} 筆）`;
+          const lastErr = failedItems.length > 0 ? String(failedItems[0].lastError || '') : '';
+          el.pendingSyncSub.textContent = lastErr
+            ? `上次送出未完成：${lastErr.slice(0, 70)}`
+            : '網路或伺服器忙碌時會保留在此，可手動重送（不會重複入帳）';
+          el.pendingSyncRetryBtn.disabled = state.flushingPendingQueue;
+          el.pendingSyncRetryBtn.textContent = state.flushingPendingQueue ? '重送中...' : '立即重送';
+        }
+      }
+
+      function buildOptimisticRecordsForAction(payload, actionName, clientId, expectedInstallments = 1) {
+        const nowIso = new Date().toISOString();
+        const date = normalizeDate(payload.date || getTodayDate());
+        const amount = Math.abs(Number(payload.amount) || 0);
+        const note = String(payload.note || '').trim();
+
+        if (actionName === 'transfer') {
+          const fromAcct = String(payload.from_account || payload.account || '').trim();
+          const toAcct = String(payload.to_account || payload.transfer_to || '').trim();
+          return [normalizeRecord({
+            id: `pending_${clientId}`,
+            date,
+            type: 'transfer',
+            tx_kind: 'transfer',
+            category: '轉帳',
+            subcategory: '',
+            amount,
+            note,
+            created_at: nowIso,
+            payment_method: 'transfer',
+            account: fromAcct,
+            transfer_to: toAcct,
+            client_id: clientId,
+            _pending: true
+          }, 0)];
+        }
+
+        const type = payload.type === 'income' ? 'income' : 'expense';
+        const category = String(payload.category || '其他').trim();
+        const subcategory = String(payload.subcategory || '').trim();
+        const paymentMethod = isCardPayment(payload.payment_method) ? 'card' : 'cash';
+        const account = String(payload.account || '').trim();
+        const instCount = (paymentMethod === 'card' && Number(expectedInstallments) > 1)
+          ? Math.min(Math.floor(Number(expectedInstallments)), 60)
+          : 1;
+
+        if (instCount > 1) {
+          const baseAmount = Math.floor(amount / instCount);
+          const remainder = Math.round((amount - baseAmount * instCount) * 100) / 100;
+          const tempGroupId = `pending_inst_${clientId}`;
+          const list = [];
+          for (let i = 0; i < instCount; i++) {
+            const instDate = addMonthsSafeClient(date, i);
+            const instAmount = i === 0 ? Math.round((baseAmount + remainder) * 100) / 100 : baseAmount;
+            list.push(normalizeRecord({
+              id: `pending_${clientId}_${i}`,
+              date: instDate,
+              type,
+              tx_kind: 'installment',
+              category,
+              subcategory,
+              amount: instAmount,
+              note,
+              created_at: nowIso,
+              payment_method: 'card',
+              account,
+              installment_group_id: tempGroupId,
+              installment_info: `${i + 1}/${instCount}`,
+              first_installment_date: date,
+              client_id: clientId,
+              _pending: true
+            }, i));
+          }
+          return list;
+        }
+
+        return [normalizeRecord({
+          id: `pending_${clientId}`,
+          date,
+          type,
+          tx_kind: 'normal',
+          category,
+          subcategory,
+          amount,
+          note,
+          created_at: nowIso,
+          payment_method: paymentMethod,
+          account,
+          client_id: clientId,
+          _pending: true
+        }, 0)];
+      }
+
+      function mergePendingRecordsForMonth(baseRecords, targetYm) {
+        const list = Array.isArray(baseRecords) ? baseRecords.map((r) => ({ ...r })) : [];
+        const existingClientIds = new Set(
+          list.map((r) => String(r && r.client_id ? r.client_id : '').trim()).filter(Boolean)
+        );
+        const queue = Array.isArray(state.pendingTxQueue) ? state.pendingTxQueue : [];
+        for (const item of queue) {
+          if (!item || !item.client_id || existingClientIds.has(item.client_id)) continue;
+          const optRecs = Array.isArray(item.optimisticRecords) ? item.optimisticRecords : [];
+          for (const rec of optRecs) {
+            if (rec && rec.date && rec.date.startsWith(targetYm)) {
+              list.push({ ...rec, _pending: true, client_id: item.client_id });
+            }
+          }
+        }
+        return list;
+      }
+
+      function applyOptimisticDeltaToAccounts(baseAccounts, pendingQueue) {
+        const cloned = (Array.isArray(baseAccounts) ? baseAccounts : []).map((acc) => ({ ...acc }));
+        if (!Array.isArray(pendingQueue) || pendingQueue.length === 0) return cloned;
+
+        const norm = (s) => String(s || '').trim().toLowerCase();
+        const findCard = (name) => {
+          const target = norm(name);
+          if (!target) return null;
+          return cloned.find((a) => a.type === 'card' && norm(a.account_name) === target) || null;
+        };
+        const findLiquid = (name) => {
+          const target = norm(name);
+          if (!target) return null;
+          return cloned.find((a) => a.type === 'bank' && norm(a.account_name) === target)
+            || cloned.find((a) => a.type === 'cash' && norm(a.account_name) === target)
+            || null;
+        };
+        const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+        for (const item of pendingQueue) {
+          const optRecs = Array.isArray(item && item.optimisticRecords) ? item.optimisticRecords : [];
+          for (const rec of optRecs) {
+            const amt = Math.abs(Number(rec.amount) || 0);
+            if (!amt) continue;
+            if (rec.type === 'transfer' || rec.tx_kind === 'transfer') {
+              const fromAcc = findLiquid(rec.account) || findCard(rec.account);
+              if (fromAcc) {
+                fromAcc.transfer_out = r2((fromAcc.transfer_out || 0) + amt);
+                fromAcc.balance = r2((fromAcc.balance || 0) - amt);
+              }
+              const toLiquid = findLiquid(rec.transfer_to);
+              const toCard = findCard(rec.transfer_to);
+              const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(rec.note || '');
+              let toAcc = null;
+              if (toCard && !toLiquid) {
+                toAcc = toCard;
+              } else if (toCard && toLiquid) {
+                toAcc = (norm(rec.account) === norm(rec.transfer_to) || isCardPayNote) ? toCard : toLiquid;
+              } else {
+                toAcc = toLiquid;
+              }
+              if (toAcc) {
+                toAcc.transfer_in = r2((toAcc.transfer_in || 0) + amt);
+                toAcc.balance = r2((toAcc.balance || 0) + amt);
+              }
+            } else if (rec.type === 'income') {
+              const isCardRec = isCardPayment(rec.payment_method) || (Boolean(findCard(rec.account)) && !findLiquid(rec.account));
+              const acc = isCardRec ? findCard(rec.account) : findLiquid(rec.account);
+              if (acc) {
+                acc.total_income = r2((acc.total_income || 0) + amt);
+                acc.balance = r2((acc.balance || 0) + amt);
+              }
+            } else {
+              const isCardRec = isCardPayment(rec.payment_method) || (Boolean(findCard(rec.account)) && !findLiquid(rec.account));
+              const acc = isCardRec ? findCard(rec.account) : findLiquid(rec.account);
+              if (acc) {
+                acc.total_expense = r2((acc.total_expense || 0) + amt);
+                acc.balance = r2((acc.balance || 0) - amt);
+                if (acc.type === 'card') {
+                  acc.used_credit = r2((acc.used_credit || 0) + amt);
+                  if (acc.adjusted_used_credit !== null && acc.adjusted_used_credit !== undefined) {
+                    acc.adjusted_used_credit = r2(Number(acc.adjusted_used_credit) + amt);
+                  }
+                }
+              }
+            }
+          }
+        }
+        return cloned;
+      }
+
+      function applyEffectiveStateFromBaseline() {
+        const base = state.serverBaseline;
+        if (!base) {
+          state.records = mergePendingRecordsForMonth([], state.currentMonth);
+          state.drawerMonthCache[state.currentMonth] = [...state.records];
+          renderPendingSyncBanner();
+          return;
+        }
+        const effectiveAccounts = applyOptimisticDeltaToAccounts(base.accounts || [], state.pendingTxQueue);
+        state.accounts = sortAccountsBySavedOrder(effectiveAccounts);
+        syncSortedAccountsCache();
+        state.creditBanks = (state.pendingTxQueue.length === 0 && Array.isArray(base.creditBanks) && base.creditBanks.length > 0)
+          ? base.creditBanks
+          : buildCreditBanksFallback(state.accounts);
+        state.recurringRules = Array.isArray(base.recurringRules) ? base.recurringRules : state.recurringRules;
+        if (base.installmentGroups && typeof base.installmentGroups === 'object') {
+          state.installmentGroups = { ...state.installmentGroups, ...base.installmentGroups };
+        }
+        const baseMonthRecords = (base.month === state.currentMonth && Array.isArray(base.records))
+          ? base.records
+          : [];
+        state.records = mergePendingRecordsForMonth(baseMonthRecords, state.currentMonth);
+        state.drawerMonthCache = {
+          ...(state.drawerMonthCache || {}),
+          [state.currentMonth]: [...state.records]
+        };
+        renderPendingSyncBanner();
+      }
+
+      function hydrateStateFromLocalCache(targetMonth) {
+        const cache = loadSnapshotCache();
+        if (!cache) {
+          if (state.pendingTxQueue.length > 0) {
+            applyEffectiveStateFromBaseline();
+          }
+          return false;
+        }
+        const monthEntry = cache.months && cache.months[targetMonth];
+        const hasMonthRecords = Boolean(monthEntry && Array.isArray(monthEntry.records));
+        const hasAccounts = Array.isArray(cache.accounts) && cache.accounts.length > 0;
+        if (!hasMonthRecords && !hasAccounts) {
+          return false;
+        }
+        const normalizedRecords = hasMonthRecords ? monthEntry.records.map(normalizeRecord) : [];
+        const normalizedAccounts = hasAccounts
+          ? mergeNormalizedAccountsAndCreditCards(cache.accounts, [])
+          : (state.serverBaseline ? state.serverBaseline.accounts : []);
+        const normalizedRules = Array.isArray(cache.recurringRules) ? cache.recurringRules.map(normalizeRule) : [];
+
+        state.serverBaseline = {
+          month: targetMonth,
+          records: normalizedRecords,
+          accounts: normalizedAccounts,
+          creditBanks: Array.isArray(cache.creditBanks) ? cache.creditBanks : [],
+          recurringRules: normalizedRules,
+          installmentGroups: (cache.installmentGroups && typeof cache.installmentGroups === 'object')
+            ? cache.installmentGroups
+            : {}
+        };
+        applyEffectiveStateFromBaseline();
+        renderDashboard();
+        return hasMonthRecords;
+      }
+
+      function reconcilePendingQueueWithServerRecords(serverRecords) {
+        if (!Array.isArray(state.pendingTxQueue) || state.pendingTxQueue.length === 0) return false;
+        const serverClientIds = new Set(
+          (Array.isArray(serverRecords) ? serverRecords : [])
+            .map((r) => String(r && r.client_id ? r.client_id : '').trim())
+            .filter(Boolean)
+        );
+        if (serverClientIds.size === 0) return false;
+        const before = state.pendingTxQueue.length;
+        state.pendingTxQueue = state.pendingTxQueue.filter((item) => !serverClientIds.has(item.client_id));
+        if (state.pendingTxQueue.length !== before) {
+          persistPendingTxQueue();
+          return true;
+        }
+        return false;
+      }
+
+      async function flushPendingTxQueue({ manual = false, skipPostRefresh = false } = {}) {
+        if (!state.apiUrl || !state.token) {
+          return { syncedAny: false, failedAny: false, remaining: state.pendingTxQueue.length };
+        }
+        if (state.flushingPendingQueue) {
+          if (manual) showToast('正在背景同步中，請稍候...', 'info');
+          if (pendingFlushPromise) {
+            try { await pendingFlushPromise; } catch { /* handled inside */ }
+          }
+          return { syncedAny: false, failedAny: state.pendingTxQueue.length > 0, remaining: state.pendingTxQueue.length };
+        }
+        if (!Array.isArray(state.pendingTxQueue) || state.pendingTxQueue.length === 0) {
+          renderPendingSyncBanner();
+          return { syncedAny: false, failedAny: false, remaining: 0 };
+        }
+
+        const runFlush = async () => {
+          state.flushingPendingQueue = true;
+          renderPendingSyncBanner();
+          let syncedAny = false;
+          let failedAny = false;
+
+          try {
+            // 依序送出佇列，並透過 inFlightClientIds 嚴格禁止同一 client_id 併發重送
+            const snapshotIds = state.pendingTxQueue.map((item) => item.client_id);
+            for (const cid of snapshotIds) {
+              const item = state.pendingTxQueue.find((q) => q.client_id === cid);
+              if (!item) continue;
+              if (inFlightClientIds.has(cid)) continue;
+
+              inFlightClientIds.add(cid);
+              item.status = 'syncing';
+              renderPendingSyncBanner();
+
+              try {
+                const postBody = {
+                  ...item.payload,
+                  token: state.token,
+                  client_id: cid
+                };
+                const res = await postGasAction(postBody, { timeoutMs: 25000 });
+                if (res && res.ok === true) {
+                  state.pendingTxQueue = state.pendingTxQueue.filter((q) => q.client_id !== cid);
+                  persistPendingTxQueue();
+                  recordLastSyncSuccess();
+                  syncedAny = true;
+                } else {
+                  throw new Error((res && (res.error || res.message)) || '後端未確認寫入成功');
+                }
+              } catch (err) {
+                failedAny = true;
+                const targetItem = state.pendingTxQueue.find((q) => q.client_id === cid);
+                if (targetItem) {
+                  targetItem.status = 'failed';
+                  targetItem.lastError = err.isBusy
+                    ? '伺服器忙碌（busy），請稍後重送'
+                    : (err.message || '同步失敗');
+                  targetItem.retryCount = (Number(targetItem.retryCount) || 0) + 1;
+                }
+                persistPendingTxQueue();
+                if (err.isNetwork || err.isTimeout || err.isBusy) {
+                  break;
+                }
+              } finally {
+                inFlightClientIds.delete(cid);
+                renderPendingSyncBanner();
+              }
+            }
+          } finally {
+            state.flushingPendingQueue = false;
+            renderPendingSyncBanner();
+          }
+
+          if (!skipPostRefresh) {
+            if (syncedAny) {
+              if (manual && !failedAny) {
+                showToast('待同步紀錄已全部完成寫入', 'success');
+              }
+              await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
+              if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
+                await loadReconcileRecords(true);
+              }
+            } else if (failedAny && manual) {
+              showToast('部分紀錄尚未同步成功，已保留於待同步佇列', 'error');
+            }
+          }
+
+          return { syncedAny, failedAny, remaining: state.pendingTxQueue.length };
+        };
+
+        pendingFlushPromise = runFlush();
+        try {
+          return await pendingFlushPromise;
+        } finally {
+          pendingFlushPromise = null;
+        }
+      }
+
+      async function handleManualRefresh() {
+        if (!state.apiUrl || !state.token || state.manualRefreshing) return;
+
+        state.manualRefreshing = true;
+        el.refreshBtn.disabled = true;
+        el.refreshBtn.classList.add('spinning');
+        renderLastSyncFooter();
+
+        try {
+          // 第一步：若有尚未送出的待同步佇列（帶 client_id），先依序重送（成功或 duplicate: true 即移出佇列）
+          if (state.pendingTxQueue.length > 0 || state.flushingPendingQueue) {
+            await flushPendingTxQueue({ manual: false, skipPostRefresh: true });
+          }
+
+          // 第二步：強制略過本機快取，向 /exec 發出 GET 拉取最新餘額與當月明細並覆蓋畫面與 localStorage 快取
+          const fetchOk = await fetchMonthRecords(state.currentMonth, { silent: false, forceRefresh: true });
+
+          if (fetchOk && (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords))) {
+            await loadReconcileRecords(true);
+          }
+
+          renderPendingSyncBanner();
+
+          if (fetchOk) {
+            if (state.pendingTxQueue.length === 0) {
+              showToast('已同步最新帳務', 'success');
+            } else {
+              showToast(`已更新帳務，仍有 ${state.pendingTxQueue.length} 筆待同步`, 'error');
+            }
+          }
+        } finally {
+          state.manualRefreshing = false;
+          el.refreshBtn.disabled = false;
+          el.refreshBtn.classList.remove('spinning');
+          renderLastSyncFooter();
+        }
+      }
+
+      async function fetchMonthRecords(month = state.currentMonth, opts = {}) {
+        if (!state.apiUrl || !state.token) return false;
+
+        const silent = Boolean(opts && opts.silent);
+        const forceRefresh = Boolean(opts && opts.forceRefresh);
+        const reqSeq = ++state.fetchMonthSeq;
         state.activeChartCategory = null;
         hideErrorBanner();
-        el.refreshBtn.classList.add('spinning');
-        renderLoadingState();
 
+        // 1. 快取優先（Stale-While-Revalidate）：非強制重整時先以本機快取立即渲染結餘與明細
+        let hasCachedMonth = false;
+        if (!silent && !forceRefresh) {
+          hasCachedMonth = hydrateStateFromLocalCache(month);
+        } else if (forceRefresh) {
+          hasCachedMonth = Boolean(state.serverBaseline || state.records.length > 0 || state.accounts.length > 0);
+        }
+
+        state.loading = !hasCachedMonth && !silent;
+        state.syncingSheetCount += 1;
+        el.refreshBtn.classList.add('spinning');
+        renderLastSyncFooter();
+        if (!hasCachedMonth && !silent) {
+          renderLoadingState();
+        }
+
+        let succeeded = false;
         try {
           const url = new URL(state.apiUrl);
           url.searchParams.set('token', state.token);
           url.searchParams.set('month', month);
+          if (forceRefresh) {
+            url.searchParams.set('_ts', String(Date.now()));
+          }
 
-          const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
+          const res = await fetch(url.toString(), {
+            method: 'GET',
+            cache: forceRefresh ? 'no-store' : 'default',
+            redirect: 'follow'
+          });
           const text = await res.text();
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -5670,45 +6367,93 @@
             throw new Error(`後端回應非 JSON（${snippet || '無法解析'}），請確認 /exec 網址與部署權限`);
           }
 
+          // 若期間使用者已切換至其他月份，忽略過期回應避免舊月覆蓋新月
+          if (reqSeq !== state.fetchMonthSeq) return false;
+
           const { rawRecords, rawAccounts, rawCreditCards, rawCreditBanks, rawRules, rawGroups, rawReconcileStates, autoGenerated } = parseGasPayload(json);
-          state.records = rawRecords.map(normalizeRecord);
-          state.drawerMonthCache = { [month]: [...state.records] };
-          state.accounts = mergeNormalizedAccountsAndCreditCards(rawAccounts, rawCreditCards);
-          syncSortedAccountsCache();
-          state.creditBanks = rawCreditBanks.length > 0 ? rawCreditBanks : buildCreditBanksFallback(state.accounts);
-          state.recurringRules = rawRules.map(normalizeRule);
-          state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
+          const serverRecords = rawRecords.map(normalizeRecord);
+          const serverAccounts = mergeNormalizedAccountsAndCreditCards(rawAccounts, rawCreditCards);
+          const serverCreditBanks = rawCreditBanks.length > 0 ? rawCreditBanks : buildCreditBanksFallback(serverAccounts);
+          const serverRules = rawRules.map(normalizeRule);
+          const mergedGroups = { ...state.installmentGroups, ...rawGroups };
+
+          // 2. 以試算表回傳資料為唯一權威來源，覆蓋本機快取與 baseline（絕不把本機快取蓋回後端）
+          reconcilePendingQueueWithServerRecords(serverRecords);
+          state.serverBaseline = {
+            month,
+            records: serverRecords,
+            accounts: serverAccounts,
+            creditBanks: serverCreditBanks,
+            recurringRules: serverRules,
+            installmentGroups: mergedGroups
+          };
+          saveSnapshotToLocalCache(month, {
+            records: serverRecords,
+            accounts: serverAccounts,
+            creditBanks: serverCreditBanks,
+            recurringRules: serverRules,
+            installmentGroups: mergedGroups
+          });
+
           if (Array.isArray(rawReconcileStates)) {
             mergeServerReconcileStates(rawReconcileStates);
           }
+
+          applyEffectiveStateFromBaseline();
+          recordLastSyncSuccess();
+          succeeded = true;
 
           if (autoGenerated > 0) {
             showToast(`已自動補登 ${autoGenerated} 筆到期週期性紀錄`, 'success');
           }
         } catch (err) {
+          if (reqSeq !== state.fetchMonthSeq) return false;
           console.error('GAS GET error:', err);
           const msg = `[GET] ${err.message || '載入失敗，請檢查網路或 GAS 設定'}`;
-          showErrorBanner(msg);
-          showToast(msg, 'error');
+          showErrorBanner(hasCachedMonth ? `${msg}（目前顯示本機快取）` : msg);
+          if (!silent) showToast(msg, 'error');
         } finally {
-          state.loading = false;
-          el.refreshBtn.classList.remove('spinning');
-          renderDashboard();
+          state.syncingSheetCount = Math.max(0, state.syncingSheetCount - 1);
+          if (reqSeq === state.fetchMonthSeq) {
+            state.loading = false;
+            if (!state.manualRefreshing) {
+              el.refreshBtn.classList.remove('spinning');
+            }
+            renderDashboard();
+            renderPendingSyncBanner();
+          } else {
+            renderLastSyncFooter();
+          }
         }
+        return succeeded;
       }
 
-      async function postGasAction(payload) {
+      async function postGasAction(payload, opts = {}) {
         const action = String(payload && payload.action ? payload.action : 'unknown');
+        const timeoutMs = Number(opts && opts.timeoutMs) || 25000;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
         let res;
         try {
           res = await fetch(state.apiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(payload),
-            redirect: 'follow'
+            redirect: 'follow',
+            signal: controller ? controller.signal : undefined
           });
         } catch (networkErr) {
-          throw new Error(`[${action}] 網路連線失敗：${networkErr.message || String(networkErr)}`);
+          const isTimeout = Boolean(networkErr && networkErr.name === 'AbortError');
+          const err = new Error(
+            isTimeout
+              ? `[${action}] 連線逾時，請稍後重試`
+              : `[${action}] 網路連線失敗：${networkErr.message || String(networkErr)}`
+          );
+          err.isNetwork = !isTimeout;
+          err.isTimeout = isTimeout;
+          throw err;
+        } finally {
+          if (timerId) clearTimeout(timerId);
         }
 
         const text = await res.text();
@@ -5730,10 +6475,13 @@
         }
 
         if (!json || json.ok !== true) {
-          const detail = (json && (json.error || json.err || json.message))
-            ? String(json.error || json.err || json.message)
+          const rawErr = json && json.error ? String(json.error) : '';
+          const detail = (json && (json.message || json.error || json.err))
+            ? String(json.message || json.error || json.err)
             : `後端未回傳 ok: true（回應：${JSON.stringify(json).slice(0, 140)}）`;
-          throw new Error(`[${action}] ${detail}`);
+          const err = new Error(`[${action}] ${detail}`);
+          if (rawErr === 'busy') err.isBusy = true;
+          throw err;
         }
 
         return json;
@@ -6100,6 +6848,9 @@
               badgeHtml += `<span class="tx-badge inst tabular">${escapeHtml(firstPeriodText)}</span>`;
             }
           }
+        }
+        if (item._pending) {
+          badgeHtml += `<span class="tx-badge pending">⏳ 待同步</span>`;
         }
 
         const instRemain = !isTransfer ? getInstallmentRemaining(item) : null;
@@ -8951,7 +9702,11 @@
         updateEditModeUI();
         updatePaymentUI();
         updateDateAndMonthUI();
+        renderPendingSyncBanner();
         fetchMonthRecords(state.currentMonth);
+        if (Array.isArray(state.pendingTxQueue) && state.pendingTxQueue.length > 0) {
+          flushPendingTxQueue();
+        }
       }
 
       // Settings & Delete Modals
@@ -9001,6 +9756,8 @@
 
         closeDeleteModal();
         state.deletingRecordId = record.id;
+        state.syncingSheetCount += 1;
+        renderLastSyncFooter();
         document.querySelectorAll(`[data-tx-id="${CSS.escape(record.id)}"], [data-rec-row-id="${CSS.escape(record.id)}"]`)
           .forEach((n) => n.classList.add('deleting'));
 
@@ -9014,6 +9771,7 @@
           if (!result || result.ok !== true) {
             throw new Error(`[delete] ${result && result.error ? result.error : '後端未確認刪除成功'}`);
           }
+          recordLastSyncSuccess();
           if (state.editingId === record.id || (deleteGroup && record.installment_group_id)) {
             resetFormToAddMode(true);
           }
@@ -9065,8 +9823,10 @@
           showToast(msg, 'error');
         } finally {
           state.deletingRecordId = '';
+          state.syncingSheetCount = Math.max(0, state.syncingSheetCount - 1);
           renderTransactionList();
           renderReconcileTab();
+          renderLastSyncFooter();
         }
       }
 
@@ -9195,6 +9955,74 @@
       // Execute Record Submit (Add / Transfer / Update)
       async function submitTxPayload(payload, actionName, opts = {}) {
         const { isUpdating = false, isTransfer = false, expectedInstallments = 1, date = getTodayDate() } = opts;
+
+        // 新增收支／轉帳：樂觀更新 + 產生唯一 client_id + 放入待同步佇列背景送出
+        if (!isUpdating && (actionName === 'add' || actionName === 'transfer')) {
+          hideInlineError(el.txErrorBox);
+          hideErrorBanner();
+
+          const clientId = generateClientId();
+          const { token: _omitToken, ...payloadWithoutToken } = payload || {};
+          const optimisticRecords = buildOptimisticRecordsForAction(
+            payloadWithoutToken,
+            actionName,
+            clientId,
+            expectedInstallments
+          );
+
+          state.pendingTxQueue.push({
+            client_id: clientId,
+            action: actionName,
+            payload: payloadWithoutToken,
+            optimisticRecords,
+            createdAt: Date.now(),
+            status: 'pending',
+            lastError: '',
+            retryCount: 0
+          });
+          persistPendingTxQueue();
+
+          if (isTransfer) {
+            el.txAmount.value = '';
+            el.txNote.value = '';
+            showToast(state.transferMode === 'withdraw' ? '已完成提款至現金（背景同步中）' : '已完成帳戶轉帳（背景同步中）', 'success');
+          } else {
+            const keepAcct = el.txAccount.value;
+            el.txAmount.value = '';
+            el.txNote.value = '';
+            if (state.isCustomCategory) el.customCatInput.value = '';
+            if (state.isCustomSubcategory) el.customSubcatInput.value = '';
+            state.selectedSubcategory = '';
+            state.isCustomSubcategory = false;
+            state.installments = 1;
+            state.isCustomInstallment = false;
+            el.customInstInput.value = '';
+            renderSubcategoryChips();
+            updatePaymentUI(keepAcct);
+            const writtenCount = optimisticRecords.length;
+            showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期（背景同步中）` : '已新增紀錄（背景同步中）', 'success');
+          }
+
+          state.selectedDate = date;
+          const entryMonth = date.slice(0, 7);
+          const monthChanged = /^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth;
+          if (monthChanged) {
+            state.currentMonth = entryMonth;
+            if (!hydrateStateFromLocalCache(state.currentMonth)) {
+              applyEffectiveStateFromBaseline();
+              renderDashboard();
+            }
+          } else {
+            applyEffectiveStateFromBaseline();
+            renderDashboard();
+          }
+          renderPendingSyncBanner();
+
+          // 背景依序送出待同步佇列（不阻塞 UI，且不重複送出同一 client_id）
+          flushPendingTxQueue();
+          return;
+        }
+
         state.submitting = true;
         hideInlineError(el.txErrorBox);
         hideErrorBanner();
@@ -9311,6 +10139,10 @@
         const dailyAcctToggleBtn = e.target.closest('[data-daily-acct-toggle-id]');
         if (dailyAcctToggleBtn) {
           const id = dailyAcctToggleBtn.dataset.dailyAcctToggleId;
+          if (String(id).startsWith('pending_')) {
+            showToast('此筆尚在背景同步中，同步完成後即可切換帳戶', 'info');
+            return;
+          }
           state.quickAcctEditDailyId = state.quickAcctEditDailyId === id ? '' : id;
           renderDailyExpensesCard();
           if (state.quickAcctEditDailyId) {
@@ -9322,6 +10154,10 @@
         const acctToggleBtn = e.target.closest('[data-tx-acct-toggle-id]');
         if (acctToggleBtn) {
           const id = acctToggleBtn.dataset.txAcctToggleId;
+          if (String(id).startsWith('pending_')) {
+            showToast('此筆尚在背景同步中，同步完成後即可切換帳戶', 'info');
+            return;
+          }
           state.quickAcctEditTxId = state.quickAcctEditTxId === id ? '' : id;
           renderTransactionList();
           if (state.quickAcctEditTxId) {
@@ -9345,12 +10181,20 @@
         const editBtn = e.target.closest('[data-edit-id]');
         if (editBtn) {
           const record = findRecordAcrossLoadedMonths(editBtn.dataset.editId);
+          if (record && (record._pending || String(record.id).startsWith('pending_'))) {
+            showToast('此筆尚在背景同步中，同步完成後即可編輯', 'info');
+            return;
+          }
           if (record) startEditRecord(record);
           return;
         }
         const deleteBtn = e.target.closest('[data-delete-id]');
         if (deleteBtn) {
           const record = findRecordAcrossLoadedMonths(deleteBtn.dataset.deleteId);
+          if (record && (record._pending || String(record.id).startsWith('pending_'))) {
+            showToast('此筆尚在背景同步中，同步完成後即可刪除', 'info');
+            return;
+          }
           if (record) openDeleteModal(record);
         }
       }
@@ -10244,8 +11088,16 @@
           openNativeDatePicker(el.ruleNextDate);
         });
 
-        el.refreshBtn.addEventListener('click', () => fetchMonthRecords(state.currentMonth));
-        el.retryBtn.addEventListener('click', () => fetchMonthRecords(state.currentMonth));
+        el.refreshBtn.addEventListener('click', () => handleManualRefresh());
+        el.retryBtn.addEventListener('click', () => handleManualRefresh());
+        if (el.pendingSyncRetryBtn) {
+          el.pendingSyncRetryBtn.addEventListener('click', () => flushPendingTxQueue({ manual: true }));
+        }
+        window.addEventListener('online', () => {
+          if (state.apiUrl && state.token && state.pendingTxQueue.length > 0) {
+            flushPendingTxQueue({ manual: false });
+          }
+        });
 
         el.transferModeGeneralBtn.addEventListener('click', () => {
           if (state.transferMode === 'general') return;

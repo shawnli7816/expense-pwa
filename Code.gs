@@ -2,11 +2,12 @@
  * 輕記帳 Expense PWA — Google Apps Script 後端 (Code.gs)
  *
  * 試算表結構（首次執行會自動建立或補齊缺少的欄位標題，不影響既有資料）：
- * 1. Records (20 欄，既有前 16 欄維持不變，後方補齊對帳與遞延欄)：
+ * 1. Records (21 欄，既有前 20 欄維持不變，最右側補齊 client_id 去重欄)：
  *    id, date, type, category, amount, note, created_at,
  *    payment_method, account, installment_group_id, installment_info,
  *    tx_kind, transfer_to, subcategory, rule_id, first_installment_date,
- *    reconciled, reconciled_at, period_label, deferred_billing_cycle
+ *    reconciled, reconciled_at, period_label, deferred_billing_cycle,
+ *    client_id
  * 2. Accounts (9 欄，既有前 7 欄維持不變，後方補齊期初調整與排序欄)：
  *    account_name, type (bank / cash / card), initial_balance,
  *    bank_name, credit_limit, statement_day, payment_day,
@@ -53,7 +54,8 @@ const RECORD_HEADERS = [
   'reconciled',
   'reconciled_at',
   'period_label',
-  'deferred_billing_cycle'
+  'deferred_billing_cycle',
+  'client_id'
 ];
 
 const ACCOUNT_HEADERS = [
@@ -229,9 +231,96 @@ function parseBoolCell_(val) {
   return s === 'true' || s === '1' || s === 'yes' || s === 'y';
 }
 
-function readReconcileStates_(sheet) {
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  const values = sheet.getDataRange().getValues();
+function ensureSheetHeadersFromValues_(sheet, existingHeaderRow, expectedHeaders, aliasMap) {
+  if (!existingHeaderRow || existingHeaderRow.length === 0) {
+    sheet.getRange(1, 1, 1, expectedHeaders.length).setValues([expectedHeaders]);
+    return expectedHeaders.slice();
+  }
+  const merged = existingHeaderRow.slice();
+  while (merged.length < expectedHeaders.length) {
+    merged.push('');
+  }
+  const normalizedSet = {};
+  merged.forEach(function (cell) {
+    const key = String(cell || '').trim().toLowerCase();
+    if (key) normalizedSet[key] = true;
+  });
+
+  let changed = false;
+  expectedHeaders.forEach(function (h, idx) {
+    const candidates = (aliasMap && aliasMap[h]) ? aliasMap[h] : [h];
+    const alreadyExists = candidates.some(function (cand) {
+      return Boolean(normalizedSet[String(cand).toLowerCase()]);
+    });
+    if (alreadyExists) return;
+
+    if (idx < merged.length && String(merged[idx] || '').trim() === '') {
+      merged[idx] = h;
+    } else {
+      merged.push(h);
+    }
+    normalizedSet[h.toLowerCase()] = true;
+    changed = true;
+  });
+
+  if (changed) {
+    sheet.getRange(1, 1, 1, merged.length).setValues([merged]);
+  }
+  return merged;
+}
+
+function getOrCreateSheets_() {
+  const ss = getSpreadsheet_();
+
+  let recordsSheet = ss.getSheetByName(RECORDS_SHEET_NAME);
+  if (!recordsSheet) {
+    recordsSheet = ss.insertSheet(RECORDS_SHEET_NAME);
+  }
+
+  let accountsSheet = ss.getSheetByName(ACCOUNTS_SHEET_NAME);
+  if (!accountsSheet) {
+    accountsSheet = ss.insertSheet(ACCOUNTS_SHEET_NAME);
+  }
+
+  let reconcileStateSheet = ss.getSheetByName(RECONCILE_STATE_SHEET_NAME);
+  if (!reconcileStateSheet) {
+    reconcileStateSheet = ss.insertSheet(RECONCILE_STATE_SHEET_NAME);
+  }
+
+  let recurringRulesSheet = ss.getSheetByName(RECURRING_RULES_SHEET_NAME);
+  if (!recurringRulesSheet) {
+    recurringRulesSheet = ss.insertSheet(RECURRING_RULES_SHEET_NAME);
+  }
+
+  return {
+    recordsSheet: recordsSheet,
+    accountsSheet: accountsSheet,
+    reconcileStateSheet: reconcileStateSheet,
+    recurringRulesSheet: recurringRulesSheet
+  };
+}
+
+function findRecordByClientId_(recordsSheet, recMap, clientId) {
+  const target = String(clientId || '').trim();
+  if (!target) return null;
+  const lastRow = recordsSheet.getLastRow();
+  if (lastRow < 2) return null;
+  const clientCol = recMap.client_id + 1;
+  if (recordsSheet.getLastColumn() < clientCol) return null;
+
+  const colValues = recordsSheet.getRange(2, clientCol, lastRow - 1, 1).getValues();
+  for (let i = colValues.length - 1; i >= 0; i--) {
+    if (String(colValues[i][0] || '').trim() === target) {
+      const rowNum = i + 2;
+      const existingId = String(recordsSheet.getRange(rowNum, recMap.id + 1).getValue() || '').trim();
+      return { rowNum: rowNum, id: existingId };
+    }
+  }
+  return null;
+}
+
+function readReconcileStatesFromValues_(values) {
+  if (!values || values.length < 2) return [];
   const map = getHeaderMap_(values[0] || [], RECONCILE_STATE_HEADERS);
   const result = [];
 
@@ -278,6 +367,11 @@ function readReconcileStates_(sheet) {
     });
   }
   return result;
+}
+
+function readReconcileStates_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return readReconcileStatesFromValues_(sheet.getDataRange().getValues());
 }
 
 function getHeaderMap_(headerRow, defaultHeaders, aliasMap) {
@@ -443,9 +537,8 @@ function normalizeRuleInstallments_(frequency, type, paymentMethod, rawInstallme
   return 1;
 }
 
-function readRecurringRules_(sheet) {
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  const values = sheet.getDataRange().getValues();
+function readRecurringRulesFromValues_(values) {
+  if (!values || values.length < 2) return [];
   const map = getHeaderMap_(values[0] || [], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
   const result = [];
 
@@ -502,13 +595,12 @@ function readRecurringRules_(sheet) {
   return result;
 }
 
-function writeRecurringOccurrenceToRecords_(recordsSheet, rule, runDate) {
-  const nowIso = new Date().toISOString();
-  const headerWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
-  const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
-  const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
-  const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+function readRecurringRules_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return readRecurringRulesFromValues_(sheet.getDataRange().getValues());
+}
 
+function buildRecurringOccurrenceRows_(recMap, rowWidth, rule, runDate, nowIso) {
   const installments = normalizeRuleInstallments_(
     rule.frequency,
     rule.type,
@@ -575,26 +667,43 @@ function writeRecurringOccurrenceToRecords_(recordsSheet, rule, runDate) {
     createdIds.push(recId);
   }
 
-  const startRow = recordsSheet.getLastRow() + 1;
-  recordsSheet.getRange(startRow, recMap.date + 1, rowsToWrite.length, 1).setNumberFormat('@');
-  recordsSheet.getRange(startRow, recMap.installment_info + 1, rowsToWrite.length, 1).setNumberFormat('@');
-  recordsSheet.getRange(startRow, recMap.first_installment_date + 1, rowsToWrite.length, 1).setNumberFormat('@');
-  recordsSheet.getRange(startRow, 1, rowsToWrite.length, rowWidth).setValues(rowsToWrite);
-
   return {
-    count: rowsToWrite.length,
+    rows: rowsToWrite,
     ids: createdIds,
     installment_group_id: groupId
   };
 }
 
-function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr) {
-  if (!recurringRulesSheet || recurringRulesSheet.getLastRow() < 2) {
+function writeRecurringOccurrenceToRecords_(recordsSheet, rule, runDate) {
+  const nowIso = new Date().toISOString();
+  const headerWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
+  const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
+  const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
+  const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+
+  const built = buildRecurringOccurrenceRows_(recMap, rowWidth, rule, runDate, nowIso);
+  const startRow = recordsSheet.getLastRow() + 1;
+  recordsSheet.getRange(startRow, recMap.date + 1, built.rows.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, recMap.installment_info + 1, built.rows.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, recMap.first_installment_date + 1, built.rows.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, 1, built.rows.length, rowWidth).setValues(built.rows);
+
+  return {
+    count: built.rows.length,
+    ids: built.ids,
+    installment_group_id: built.installment_group_id
+  };
+}
+
+function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr, preloadedValues) {
+  if (!recurringRulesSheet) {
     return { rules: [], autoGenerated: 0 };
   }
 
-  // 快速檢查是否有任何到期規則；無到期規則時免搶鎖直接回傳
-  const initialRules = readRecurringRules_(recurringRulesSheet);
+  // 快速檢查是否有任何到期規則；無到期規則時免搶鎖直接回傳（重用已讀記憶體陣列）
+  const initialRules = preloadedValues
+    ? readRecurringRulesFromValues_(preloadedValues)
+    : readRecurringRules_(recurringRulesSheet);
   const hasDue = initialRules.some(function (r) {
     return r.enabled && r.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.next_date) && r.next_date <= todayStr;
   });
@@ -603,15 +712,28 @@ function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr) 
   }
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  let locked = false;
   try {
+    locked = lock.tryLock(10000);
+    if (!locked) {
+      return { rules: initialRules, autoGenerated: 0 };
+    }
+
     const values = recurringRulesSheet.getDataRange().getValues();
     if (values.length < 2) {
       return { rules: [], autoGenerated: 0 };
     }
     const map = getHeaderMap_(values[0] || [], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+    const recHeaderWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
+    const recHeaderRow = recordsSheet.getLastRow() > 0
+      ? recordsSheet.getRange(1, 1, 1, recHeaderWidth).getValues()[0]
+      : RECORD_HEADERS.slice();
+    const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
+    const recRowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+
     const nowIso = new Date().toISOString();
-    let autoGenerated = 0;
+    const allGeneratedRows = [];
+    const ruleRowWidth = getMaxColWidth_(map, Math.max((values[0] || []).length, RECURRING_RULE_HEADERS.length));
     let mutated = false;
     const MAX_AUTO_RUNS_PER_RULE = 36;
 
@@ -657,10 +779,13 @@ function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr) 
         note: note
       };
 
+      const originalNextDate = formatDateCell_(row[map.next_date]);
       let runs = 0;
       while (curNextDate && curNextDate <= todayStr && runs < MAX_AUTO_RUNS_PER_RULE) {
-        const res = writeRecurringOccurrenceToRecords_(recordsSheet, ruleObj, curNextDate);
-        autoGenerated += res.count;
+        const built = buildRecurringOccurrenceRows_(recMap, recRowWidth, ruleObj, curNextDate, nowIso);
+        for (let b = 0; b < built.rows.length; b++) {
+          allGeneratedRows.push(built.rows[b]);
+        }
         const nextCandidate = advanceRecurringDate_(curNextDate, frequency, interval);
         if (!nextCandidate || nextCandidate <= curNextDate) break;
         curNextDate = nextCandidate;
@@ -668,26 +793,43 @@ function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr) 
       }
 
       if (runs > 0) {
-        const rowNum = i + 1;
-        recurringRulesSheet.getRange(rowNum, map.next_date + 1).setNumberFormat('@').setValue(curNextDate);
+        while (row.length < ruleRowWidth) row.push('');
+        row[map.next_date] = curNextDate;
         if (!firstRunDate) {
-          recurringRulesSheet.getRange(rowNum, map.first_run_date + 1).setNumberFormat('@').setValue(formatDateCell_(row[map.next_date]));
+          row[map.first_run_date] = originalNextDate;
         }
-        recurringRulesSheet.getRange(rowNum, map.updated_at + 1).setValue(nowIso);
+        row[map.updated_at] = nowIso;
         mutated = true;
       }
     }
 
+    if (allGeneratedRows.length > 0) {
+      const startRow = recordsSheet.getLastRow() + 1;
+      recordsSheet.getRange(startRow, recMap.date + 1, allGeneratedRows.length, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, recMap.installment_info + 1, allGeneratedRows.length, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, recMap.first_installment_date + 1, allGeneratedRows.length, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, 1, allGeneratedRows.length, recRowWidth).setValues(allGeneratedRows);
+    }
+
     if (mutated) {
-      SpreadsheetApp.flush();
+      const bodyRows = values.slice(1).map(function (r) {
+        const copy = r.slice(0, ruleRowWidth);
+        while (copy.length < ruleRowWidth) copy.push('');
+        return copy;
+      });
+      recurringRulesSheet.getRange(2, map.next_date + 1, bodyRows.length, 1).setNumberFormat('@');
+      recurringRulesSheet.getRange(2, map.first_run_date + 1, bodyRows.length, 1).setNumberFormat('@');
+      recurringRulesSheet.getRange(2, 1, bodyRows.length, ruleRowWidth).setValues(bodyRows);
     }
 
     return {
-      rules: readRecurringRules_(recurringRulesSheet),
-      autoGenerated: autoGenerated
+      rules: readRecurringRulesFromValues_(values),
+      autoGenerated: allGeneratedRows.length
     };
   } finally {
-    lock.releaseLock();
+    if (locked) {
+      lock.releaseLock();
+    }
   }
 }
 
@@ -714,7 +856,7 @@ function doGet(e) {
     const requestedMonth = String(params.month || '').trim() ||
       Utilities.formatDate(new Date(), tz, 'yyyy-MM');
 
-    const sheets = ensureSheets_();
+    const sheets = getOrCreateSheets_();
     const recordsSheet = sheets.recordsSheet;
     const accountsSheet = sheets.accountsSheet;
     const reconcileStateSheet = sheets.reconcileStateSheet;
@@ -722,18 +864,30 @@ function doGet(e) {
 
     // 若僅查詢 ReconcileState（?token=...&action=getReconcileState）
     if (String(params.action || '').trim() === 'getReconcileState') {
+      const recStateVals = reconcileStateSheet.getLastRow() > 0
+        ? reconcileStateSheet.getDataRange().getValues()
+        : [];
+      ensureSheetHeadersFromValues_(reconcileStateSheet, recStateVals[0], RECONCILE_STATE_HEADERS);
       return jsonResponse_({
         ok: true,
-        reconcile_states: readReconcileStates_(reconcileStateSheet)
+        reconcile_states: readReconcileStatesFromValues_(recStateVals)
       });
     }
 
-    // 0. 先自動補登到期的週期性支付規則，讓下方明細與餘額即時反映
-    const recurringRes = processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr);
+    // 0. 一次讀入 RecurringRules，於記憶體檢查標題與到期規則，避免重複 getRange/getValues
+    const recurringRawValues = recurringRulesSheet.getLastRow() > 0
+      ? recurringRulesSheet.getDataRange().getValues()
+      : [];
+    ensureSheetHeadersFromValues_(recurringRulesSheet, recurringRawValues[0], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+    const recurringRes = processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr, recurringRawValues);
 
-    // 1. 先讀取 Accounts（以利識別信用卡帳戶與所屬 bank_name）
-    const accValues = accountsSheet.getDataRange().getValues();
-    const accHeaderRow = accValues[0] || [];
+    // 1. 一次讀入 Accounts（以利識別信用卡帳戶與所屬 bank_name）
+    const accValues = accountsSheet.getLastRow() > 0
+      ? accountsSheet.getDataRange().getValues()
+      : [];
+    const accHeaderRow = ensureSheetHeadersFromValues_(accountsSheet, accValues[0], ACCOUNT_HEADERS, {
+      payment_day: ['payment_day', 'payment_due_day']
+    });
     const accMap = getHeaderMap_(accHeaderRow, ACCOUNT_HEADERS);
     const paymentDayCol = resolveAccountPaymentDayCol_(accHeaderRow, accMap);
     const rawAccounts = [];
@@ -783,9 +937,12 @@ function doGet(e) {
       }
     }
 
-    // 2. 掃描全部 Records（依帳戶類型隔離累計帳戶餘額、信用卡已用額度、分期群組）
-    const recValues = recordsSheet.getDataRange().getValues();
-    const recMap = getHeaderMap_(recValues[0] || [], RECORD_HEADERS);
+    // 2. 一次讀入全部 Records（依帳戶類型隔離累計帳戶餘額、信用卡已用額度、分期群組）
+    const recValues = recordsSheet.getLastRow() > 0
+      ? recordsSheet.getDataRange().getValues()
+      : [];
+    const recHeaderRow = ensureSheetHeadersFromValues_(recordsSheet, recValues[0], RECORD_HEADERS);
+    const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
 
     const monthRecords = [];
     const accountStats = {};        // { ['liquid::' | 'card::' + normName]: { income, expense, transfer_in, transfer_out } }
@@ -831,6 +988,7 @@ function doGet(e) {
         : String(row[recMap.reconciled_at] || '').trim();
       const periodLabel = String(row[recMap.period_label] || '').trim();
       const deferredBillingCycle = String(row[recMap.deferred_billing_cycle] || '').trim();
+      const clientId = String(row[recMap.client_id] || '').trim();
 
       // 累計帳戶收支與互轉（嚴格隔離銀行／現金 liquid 與信用卡 card，避免同名銀行與信用卡混算）
       const acctNorm = normalizeAccountNameKey_(account);
@@ -913,7 +1071,8 @@ function doGet(e) {
           reconciled: reconciled,
           reconciled_at: reconciledAt,
           period_label: periodLabel,
-          deferred_billing_cycle: deferredBillingCycle
+          deferred_billing_cycle: deferredBillingCycle,
+          client_id: clientId
         });
       }
     }
@@ -1005,11 +1164,16 @@ function doGet(e) {
       return grp;
     });
 
-    const reconcileStates = readReconcileStates_(reconcileStateSheet);
+    const recStateValues = reconcileStateSheet.getLastRow() > 0
+      ? reconcileStateSheet.getDataRange().getValues()
+      : [];
+    ensureSheetHeadersFromValues_(reconcileStateSheet, recStateValues[0], RECONCILE_STATE_HEADERS);
+    const reconcileStates = readReconcileStatesFromValues_(recStateValues);
 
     return jsonResponse_({
       ok: true,
       month: requestedMonth,
+      server_time: new Date().toISOString(),
       records: monthRecords,
       accounts: accounts,
       credit_banks: creditBanks,
@@ -1040,8 +1204,16 @@ function doGet(e) {
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let locked = false;
   try {
-    lock.waitLock(10000);
+    locked = lock.tryLock(15000);
+    if (!locked) {
+      return jsonResponse_({
+        ok: false,
+        error: 'busy',
+        message: '伺服器忙碌中，請稍後再試'
+      });
+    }
 
     const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     let body;
@@ -1074,6 +1246,7 @@ function doPost(e) {
       const note = String(body.note || '').trim();
       const paymentMethod = normalizePaymentMethod_(body.payment_method);
       const account = String(body.account || '').trim();
+      const clientId = String(body.client_id || '').trim();
 
       if (type === 'transfer') {
         return jsonResponse_({ ok: false, action: 'add', error: '轉帳請使用 action: "transfer"' });
@@ -1092,6 +1265,21 @@ function doPost(e) {
       const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
       const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
       const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+
+      // client_id 冪等去重：若已寫入過相同 client_id，直接回傳成功且不重複新增
+      if (clientId) {
+        const dup = findRecordByClientId_(recordsSheet, recMap, clientId);
+        if (dup) {
+          return jsonResponse_({
+            ok: true,
+            duplicate: true,
+            action: 'add',
+            id: dup.id,
+            client_id: clientId,
+            message: 'already recorded'
+          });
+        }
+      }
 
       const rowsToWrite = [];
       const createdIds = [];
@@ -1125,6 +1313,7 @@ function doPost(e) {
           row[recMap.subcategory] = subcategory;
           row[recMap.rule_id] = '';
           row[recMap.first_installment_date] = date;
+          row[recMap.client_id] = clientId;
 
           rowsToWrite.push(row);
           createdIds.push(recId);
@@ -1148,6 +1337,7 @@ function doPost(e) {
         row[recMap.subcategory] = subcategory;
         row[recMap.rule_id] = '';
         row[recMap.first_installment_date] = '';
+        row[recMap.client_id] = clientId;
 
         rowsToWrite.push(row);
         createdIds.push(recId);
@@ -1157,14 +1347,15 @@ function doPost(e) {
       recordsSheet.getRange(startRow, recMap.date + 1, rowsToWrite.length, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, recMap.installment_info + 1, rowsToWrite.length, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, recMap.first_installment_date + 1, rowsToWrite.length, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, recMap.client_id + 1, rowsToWrite.length, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, 1, rowsToWrite.length, rowWidth).setValues(rowsToWrite);
-      SpreadsheetApp.flush();
 
       return jsonResponse_({
         ok: true,
         action: 'add',
         id: createdIds[0],
         ids: createdIds,
+        client_id: clientId,
         count: rowsToWrite.length,
         installment_group_id: groupId
       });
@@ -1179,6 +1370,7 @@ function doPost(e) {
       const fromAccount = String(body.from_account || body.account || '').trim();
       const toAccount = String(body.to_account || body.transfer_to || '').trim();
       const note = String(body.note || '').trim();
+      const clientId = String(body.client_id || '').trim();
 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isFinite(amount) || amount <= 0) {
         return jsonResponse_({ ok: false, action: 'transfer', error: '請輸入正確的日期與大於 0 的金額' });
@@ -1194,7 +1386,22 @@ function doPost(e) {
       const headerWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
       const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
       const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
-      const rowWidth = getMaxColWidth_(recMap, RECORD_HEADERS.length);
+      const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+
+      // client_id 冪等去重
+      if (clientId) {
+        const dup = findRecordByClientId_(recordsSheet, recMap, clientId);
+        if (dup) {
+          return jsonResponse_({
+            ok: true,
+            duplicate: true,
+            action: 'transfer',
+            id: dup.id,
+            client_id: clientId,
+            message: 'already recorded'
+          });
+        }
+      }
 
       const recId = Utilities.getUuid();
       const row = new Array(rowWidth).fill('');
@@ -1211,16 +1418,18 @@ function doPost(e) {
       row[recMap.installment_info] = '';
       row[recMap.tx_kind] = 'transfer';
       row[recMap.transfer_to] = toAccount;
+      row[recMap.client_id] = clientId;
 
       const startRow = recordsSheet.getLastRow() + 1;
       recordsSheet.getRange(startRow, recMap.date + 1, 1, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, recMap.client_id + 1, 1, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, 1, 1, rowWidth).setValues([row]);
-      SpreadsheetApp.flush();
 
       return jsonResponse_({
         ok: true,
         action: 'transfer',
         id: recId,
+        client_id: clientId,
         from_account: fromAccount,
         to_account: toAccount,
         amount: amount
@@ -1282,25 +1491,30 @@ function doPost(e) {
             ? 'transfer'
             : (existingInstGroup ? 'installment' : 'normal');
 
-          recordsSheet.getRange(rowNum, recMap.date + 1).setNumberFormat('@').setValue(date);
-          recordsSheet.getRange(rowNum, recMap.type + 1).setValue(recType);
-          recordsSheet.getRange(rowNum, recMap.category + 1).setValue(category);
-          recordsSheet.getRange(rowNum, recMap.amount + 1).setValue(amount);
-          recordsSheet.getRange(rowNum, recMap.note + 1).setValue(note);
-          recordsSheet.getRange(rowNum, recMap.payment_method + 1).setValue(paymentMethod);
-          recordsSheet.getRange(rowNum, recMap.account + 1).setValue(account);
-          recordsSheet.getRange(rowNum, recMap.tx_kind + 1).setValue(finalTxKind);
-          recordsSheet.getRange(rowNum, recMap.transfer_to + 1).setValue(transferTo);
+          const rowWidth = getMaxColWidth_(recMap, Math.max((values[0] || []).length, RECORD_HEADERS.length));
+          const updatedRow = values[i].slice(0, rowWidth);
+          while (updatedRow.length < rowWidth) updatedRow.push('');
+          updatedRow[recMap.date] = date;
+          updatedRow[recMap.type] = recType;
+          updatedRow[recMap.category] = category;
+          updatedRow[recMap.amount] = amount;
+          updatedRow[recMap.note] = note;
+          updatedRow[recMap.payment_method] = paymentMethod;
+          updatedRow[recMap.account] = account;
+          updatedRow[recMap.tx_kind] = finalTxKind;
+          updatedRow[recMap.transfer_to] = transferTo;
           if (Object.prototype.hasOwnProperty.call(body, 'subcategory')) {
-            recordsSheet.getRange(rowNum, recMap.subcategory + 1).setValue(
-              recType === 'transfer' ? '' : String(body.subcategory || '').trim()
-            );
+            updatedRow[recMap.subcategory] = recType === 'transfer' ? '' : String(body.subcategory || '').trim();
           }
           if (Object.prototype.hasOwnProperty.call(body, 'deferred_billing_cycle')) {
-            recordsSheet.getRange(rowNum, recMap.deferred_billing_cycle + 1)
-              .setNumberFormat('@')
-              .setValue(recType === 'transfer' ? '' : String(body.deferred_billing_cycle || '').trim());
+            updatedRow[recMap.deferred_billing_cycle] = recType === 'transfer' ? '' : String(body.deferred_billing_cycle || '').trim();
           }
+
+          recordsSheet.getRange(rowNum, recMap.date + 1).setNumberFormat('@');
+          if (Object.prototype.hasOwnProperty.call(body, 'deferred_billing_cycle')) {
+            recordsSheet.getRange(rowNum, recMap.deferred_billing_cycle + 1).setNumberFormat('@');
+          }
+          recordsSheet.getRange(rowNum, 1, 1, rowWidth).setValues([updatedRow]);
 
           // 若編輯分期紀錄並勾選平分剩餘期數，僅重算同 installment_group_id 的剩餘未到期期數（date > 原消費日）
           let redistributedCount = 0;
@@ -1317,26 +1531,27 @@ function doPost(e) {
               if (grpId !== existingInstGroup) continue;
               const itemDate = formatDateCell_(values[j][recMap.date]);
               if (itemDate && refDate && itemDate > refDate) {
-                remainingRows.push({ rowNum: j + 1, date: itemDate });
+                remainingRows.push({ idx: j, date: itemDate });
               }
             }
             remainingRows.sort(function (a, b) {
               const cmp = a.date.localeCompare(b.date);
-              return cmp !== 0 ? cmp : (a.rowNum - b.rowNum);
+              return cmp !== 0 ? cmp : (a.idx - b.idx);
             });
             const remN = remainingRows.length;
             if (remN > 0) {
               const baseAmt = Math.floor(remTotal / remN);
               const remainder = round2_(remTotal - baseAmt * remN);
+              const amountCol = values.slice(1).map(function (r) { return [r[recMap.amount]]; });
+              amountCol[i - 1] = [amount];
               for (let k = 0; k < remN; k++) {
                 const newAmt = (k === 0) ? round2_(baseAmt + remainder) : baseAmt;
-                recordsSheet.getRange(remainingRows[k].rowNum, recMap.amount + 1).setValue(newAmt);
+                amountCol[remainingRows[k].idx - 1] = [newAmt];
               }
+              recordsSheet.getRange(2, recMap.amount + 1, amountCol.length, 1).setValues(amountCol);
               redistributedCount = remN;
             }
           }
-
-          SpreadsheetApp.flush();
 
           return jsonResponse_({
             ok: true,
@@ -1472,30 +1687,52 @@ function doPost(e) {
       const finalSortOrder = hasSortOrderField ? Number(body.sort_order) : existingSortOrder;
 
       if (existingRowNum !== -1) {
-        accountsSheet.getRange(existingRowNum, accMap.account_name + 1).setValue(accountName);
-        accountsSheet.getRange(existingRowNum, accMap.type + 1).setValue(type);
-        accountsSheet.getRange(existingRowNum, accMap.initial_balance + 1).setValue(initialBalance);
-        accountsSheet.getRange(existingRowNum, accMap.bank_name + 1).setValue(bankName);
-        accountsSheet.getRange(existingRowNum, accMap.credit_limit + 1).setValue(creditLimit);
-        accountsSheet.getRange(existingRowNum, accMap.statement_day + 1).setValue(statementDay);
-        accountsSheet.getRange(existingRowNum, paymentDayCol + 1).setValue(paymentDay);
-        accountsSheet.getRange(existingRowNum, accMap.opening_adjustment + 1).setValue(openingAdjustment);
+        const accRowWidth = Math.max(getMaxColWidth_(accMap, ACCOUNT_HEADERS.length), paymentDayCol + 1, accHeaderRow.length);
+        const updatedAccRow = (accValues[existingRowNum - 1] || []).slice(0, accRowWidth);
+        while (updatedAccRow.length < accRowWidth) updatedAccRow.push('');
+        updatedAccRow[accMap.account_name] = accountName;
+        updatedAccRow[accMap.type] = type;
+        updatedAccRow[accMap.initial_balance] = initialBalance;
+        updatedAccRow[accMap.bank_name] = bankName;
+        updatedAccRow[accMap.credit_limit] = creditLimit;
+        updatedAccRow[accMap.statement_day] = statementDay;
+        updatedAccRow[paymentDayCol] = paymentDay;
+        updatedAccRow[accMap.opening_adjustment] = openingAdjustment;
         if (hasSortOrderField) {
-          accountsSheet.getRange(existingRowNum, accMap.sort_order + 1).setValue(finalSortOrder);
+          updatedAccRow[accMap.sort_order] = finalSortOrder;
         }
+        accountsSheet.getRange(existingRowNum, 1, 1, accRowWidth).setValues([updatedAccRow]);
 
-        // 若帳戶更名，同步更新 Records 中的 account 與 transfer_to
+        // 若帳戶更名，批次於記憶體更新 Records 中的 account 與 transfer_to 後一次寫回
         if (originalName && originalName !== accountName) {
           const recValues = recordsSheet.getDataRange().getValues();
           if (recValues.length >= 2) {
             const recMap = getHeaderMap_(recValues[0], RECORD_HEADERS);
+            let acctChanged = false;
+            let transferToChanged = false;
+            const acctCol = [];
+            const transferToCol = [];
             for (let i = 1; i < recValues.length; i++) {
-              if (String(recValues[i][recMap.account] || '').trim() === originalName) {
-                recordsSheet.getRange(i + 1, recMap.account + 1).setValue(accountName);
+              const curAcct = recValues[i][recMap.account];
+              const curTo = recValues[i][recMap.transfer_to];
+              if (String(curAcct || '').trim() === originalName) {
+                acctCol.push([accountName]);
+                acctChanged = true;
+              } else {
+                acctCol.push([curAcct]);
               }
-              if (String(recValues[i][recMap.transfer_to] || '').trim() === originalName) {
-                recordsSheet.getRange(i + 1, recMap.transfer_to + 1).setValue(accountName);
+              if (String(curTo || '').trim() === originalName) {
+                transferToCol.push([accountName]);
+                transferToChanged = true;
+              } else {
+                transferToCol.push([curTo]);
               }
+            }
+            if (acctChanged) {
+              recordsSheet.getRange(2, recMap.account + 1, acctCol.length, 1).setValues(acctCol);
+            }
+            if (transferToChanged) {
+              recordsSheet.getRange(2, recMap.transfer_to + 1, transferToCol.length, 1).setValues(transferToCol);
             }
           }
         }
@@ -1514,7 +1751,6 @@ function doPost(e) {
         accountsSheet.appendRow(newRow);
       }
 
-      SpreadsheetApp.flush();
       return jsonResponse_({
         ok: true,
         action: 'saveAccount',
@@ -2009,18 +2245,24 @@ function doPost(e) {
 
       const accMap = getHeaderMap_(accValues[0] || [], ACCOUNT_HEADERS);
       let updatedCount = 0;
+      const sortColValues = [];
 
       for (let i = 1; i < accValues.length; i++) {
         const curName = String(accValues[i][accMap.account_name] || '').trim();
         const curType = normalizeAccountType_(accValues[i][accMap.type]);
         const key = curType + '::' + curName;
         if (Object.prototype.hasOwnProperty.call(orderMap, key)) {
-          accountsSheet.getRange(i + 1, accMap.sort_order + 1).setValue(orderMap[key]);
+          sortColValues.push([orderMap[key]]);
           updatedCount++;
+        } else {
+          sortColValues.push([accValues[i][accMap.sort_order] !== undefined ? accValues[i][accMap.sort_order] : '']);
         }
       }
 
-      SpreadsheetApp.flush();
+      if (updatedCount > 0) {
+        accountsSheet.getRange(2, accMap.sort_order + 1, sortColValues.length, 1).setValues(sortColValues);
+      }
+
       return jsonResponse_({
         ok: true,
         action: 'reorderAccounts',
@@ -2096,19 +2338,30 @@ function doPost(e) {
 
       const recMap = getHeaderMap_(recValues[0] || [], RECORD_HEADERS);
       let updatedCount = 0;
+      const reconciledCol = [];
+      const reconciledAtCol = [];
+      const periodLabelCol = [];
 
       for (let i = 1; i < recValues.length; i++) {
         const rowId = String(recValues[i][recMap.id] || '').trim();
         if (idSet[rowId]) {
-          const rowNum = i + 1;
-          recordsSheet.getRange(rowNum, recMap.reconciled + 1).setValue(reconciled);
-          recordsSheet.getRange(rowNum, recMap.reconciled_at + 1).setNumberFormat('@').setValue(nowIso);
-          recordsSheet.getRange(rowNum, recMap.period_label + 1).setNumberFormat('@').setValue(periodLabel);
+          reconciledCol.push([reconciled]);
+          reconciledAtCol.push([nowIso]);
+          periodLabelCol.push([periodLabel]);
           updatedCount++;
+        } else {
+          reconciledCol.push([recValues[i][recMap.reconciled] !== undefined ? recValues[i][recMap.reconciled] : '']);
+          reconciledAtCol.push([recValues[i][recMap.reconciled_at] !== undefined ? recValues[i][recMap.reconciled_at] : '']);
+          periodLabelCol.push([recValues[i][recMap.period_label] !== undefined ? recValues[i][recMap.period_label] : '']);
         }
       }
 
-      SpreadsheetApp.flush();
+      if (updatedCount > 0) {
+        recordsSheet.getRange(2, recMap.reconciled + 1, reconciledCol.length, 1).setValues(reconciledCol);
+        recordsSheet.getRange(2, recMap.reconciled_at + 1, reconciledAtCol.length, 1).setNumberFormat('@').setValues(reconciledAtCol);
+        recordsSheet.getRange(2, recMap.period_label + 1, periodLabelCol.length, 1).setNumberFormat('@').setValues(periodLabelCol);
+      }
+
       return jsonResponse_({
         ok: true,
         action: 'reconcile',
@@ -2122,6 +2375,8 @@ function doPost(e) {
   } catch (err) {
     return jsonResponse_({ ok: false, error: err.message || String(err) });
   } finally {
-    lock.releaseLock();
+    if (locked) {
+      lock.releaseLock();
+    }
   }
 }
