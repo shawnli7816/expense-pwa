@@ -6186,22 +6186,6 @@
         return String(name || '').trim().toLowerCase();
       }
 
-      function getAllLoadedRecordsDedup() {
-        const dedup = new Map();
-        const addList = (list) => {
-          if (!Array.isArray(list)) return;
-          for (const rec of list) {
-            if (rec && rec.id) dedup.set(rec.id, rec);
-          }
-        };
-        addList(state.records);
-        addList(state.reconcileRecords);
-        for (const list of Object.values(state.drawerMonthCache || {})) {
-          addList(list);
-        }
-        return Array.from(dedup.values());
-      }
-
       function getDisplayLiquidAccountMetrics(acc, options = {}) {
         const initialBalance = Math.round((Number(acc && acc.initial_balance) || 0) * 100) / 100;
         if (!acc) {
@@ -6212,17 +6196,13 @@
             transfer_in: 0,
             transfer_out: 0,
             net: 0,
-            balance: 0,
-            isSameNameCardIsolated: false
+            balance: 0
           };
         }
 
         const customRecords = options && Array.isArray(options.records) ? options.records : null;
-        // 若銀行帳戶與信用卡同名（如銀行「玉山」與信用卡「玉山」），後端 accountStats 會把刷卡支出併進同名銀行；
-        // 前端於此依非刷卡交易與銀行轉帳重新彙總，避免把信用卡消費誤扣到銀行餘額。
-        const hasSameNameCard = acc.type === 'bank' && Boolean(findAccountByKey('card', acc.account_name));
-
-        if (!customRecords && !hasSameNameCard) {
+        // 預設（帳戶總覽、下拉選單、支付來源等）：統一採用後端 accountStats 回傳的全歷史隔離數據
+        if (!customRecords) {
           const totalIncome = Math.round((Number(acc.total_income) || 0) * 100) / 100;
           const totalExpense = Math.round((Number(acc.total_expense) || 0) * 100) / 100;
           const transferIn = Math.round((Number(acc.transfer_in) || 0) * 100) / 100;
@@ -6235,19 +6215,19 @@
             transfer_in: transferIn,
             transfer_out: transferOut,
             net: Math.round((balance - initialBalance) * 100) / 100,
-            balance,
-            isSameNameCardIsolated: false
+            balance
           };
         }
 
+        // 對帳分頁指定區間／篩選明細模式：依傳入的符合明細計算期初＋篩選淨額
+        const hasSameNameCard = acc.type === 'bank' && Boolean(findAccountByKey('card', acc.account_name));
         const targetNorm = normalizeAcctNameKey(acc.account_name);
-        const sourceRecords = customRecords || getAllLoadedRecordsDedup();
         let income = 0;
         let expense = 0;
         let transferIn = 0;
         let transferOut = 0;
 
-        for (const r of sourceRecords) {
+        for (const r of customRecords) {
           if (!r || r._recDeferState === 'deferred_out') continue;
           const fromNorm = normalizeAcctNameKey(r.account);
           const toNorm = normalizeAcctNameKey(r.transfer_to);
@@ -6278,8 +6258,7 @@
           transfer_in: transferIn,
           transfer_out: transferOut,
           net,
-          balance,
-          isSameNameCardIsolated: hasSameNameCard
+          balance
         };
       }
 
@@ -7559,8 +7538,6 @@
             for (const rec of (list || [])) dedupCached.set(rec.id, rec);
           }
           state.reconcileRecords = Array.from(dedupCached.values());
-          renderDrawerAccountOverview();
-          populateReconcilePaySourceSelect();
           renderReconcileTab();
           return;
         }
@@ -7588,8 +7565,6 @@
           state.reconcileRecords = [...state.records];
         } finally {
           state.reconcileLoading = false;
-          renderDrawerAccountOverview();
-          populateReconcilePaySourceSelect();
           renderReconcileTab();
         }
       }
