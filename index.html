@@ -9453,7 +9453,7 @@
             activeCount: activeVisibleRecords.length,
             initialBal: 0,
             scopeTag,
-            label: `帳面餘額（${scopeTag}）`,
+            label: '消費總額',
             valueText
           };
         }
@@ -9556,7 +9556,7 @@
 
       function updateReconcileSummaryAndDiff(acctObj, rangeRecords, visibleRecords) {
         if (!acctObj) {
-          el.recBookLabel.textContent = '帳面餘額';
+          el.recBookLabel.textContent = state.reconcileAccountType === 'card' ? '消費總額' : '帳面餘額';
           el.recBookVal.textContent = '$0';
           el.recDoneSubtotal.textContent = '$0';
           el.recCheckedCount.textContent = '0';
