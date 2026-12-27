@@ -10729,7 +10729,10 @@
       function registerSW() {
         if ('serviceWorker' in navigator) {
           const doRegister = () => {
-            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+            const isGhPages = location.pathname.startsWith('/expense-pwa/') || location.pathname === '/expense-pwa';
+            const swUrl = isGhPages ? '/expense-pwa/sw.js' : './sw.js';
+            const swScope = isGhPages ? '/expense-pwa/' : './';
+            navigator.serviceWorker.register(swUrl, { scope: swScope, updateViaCache: 'none' }).catch((err) => {
               console.warn('SW registration skipped:', err);
             });
           };

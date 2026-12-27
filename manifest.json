@@ -10,6 +10,7 @@
   "background_color": "#111827",
   "theme_color": "#111827",
   "lang": "zh-Hant",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/expense-pwa/icons/icon-192.png",
