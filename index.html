@@ -3214,7 +3214,7 @@
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
               <button id="rec-apply-month-btn" class="rec-range-pill hidden" type="button" aria-pressed="false" title="將對帳日期重設為當月 1 號至月底">當月</button>
               <button id="rec-apply-cycle-btn" class="rec-range-pill hidden" type="button" aria-pressed="false">套用帳單週期</button>
-              <button id="rec-all-range-btn" class="rec-range-pill" type="button" aria-pressed="false" title="清除日期篩選，顯示全部日期">全部日期</button>
+              <button id="rec-all-range-btn" class="rec-range-pill" type="button" aria-pressed="false" aria-label="篩選近一年日期區間" title="套用近 12 個月日期區間">近一年</button>
             </div>
           </div>
 
@@ -6202,7 +6202,7 @@
         return Array.from(dedup.values());
       }
 
-      function getDisplayLiquidAccountMetrics(acc) {
+      function getDisplayLiquidAccountMetrics(acc, options = {}) {
         const initialBalance = Math.round((Number(acc && acc.initial_balance) || 0) * 100) / 100;
         if (!acc) {
           return {
@@ -6211,41 +6211,51 @@
             total_expense: 0,
             transfer_in: 0,
             transfer_out: 0,
+            net: 0,
             balance: 0,
             isSameNameCardIsolated: false
           };
         }
 
+        const customRecords = options && Array.isArray(options.records) ? options.records : null;
         // 若銀行帳戶與信用卡同名（如銀行「玉山」與信用卡「玉山」），後端 accountStats 會把刷卡支出併進同名銀行；
         // 前端於此依非刷卡交易與銀行轉帳重新彙總，避免把信用卡消費誤扣到銀行餘額。
         const hasSameNameCard = acc.type === 'bank' && Boolean(findAccountByKey('card', acc.account_name));
-        if (!hasSameNameCard) {
+
+        if (!customRecords && !hasSameNameCard) {
+          const totalIncome = Math.round((Number(acc.total_income) || 0) * 100) / 100;
+          const totalExpense = Math.round((Number(acc.total_expense) || 0) * 100) / 100;
+          const transferIn = Math.round((Number(acc.transfer_in) || 0) * 100) / 100;
+          const transferOut = Math.round((Number(acc.transfer_out) || 0) * 100) / 100;
+          const balance = Math.round((Number(acc.balance) || 0) * 100) / 100;
           return {
             initial_balance: initialBalance,
-            total_income: Math.round((Number(acc.total_income) || 0) * 100) / 100,
-            total_expense: Math.round((Number(acc.total_expense) || 0) * 100) / 100,
-            transfer_in: Math.round((Number(acc.transfer_in) || 0) * 100) / 100,
-            transfer_out: Math.round((Number(acc.transfer_out) || 0) * 100) / 100,
-            balance: Math.round((Number(acc.balance) || 0) * 100) / 100,
+            total_income: totalIncome,
+            total_expense: totalExpense,
+            transfer_in: transferIn,
+            transfer_out: transferOut,
+            net: Math.round((balance - initialBalance) * 100) / 100,
+            balance,
             isSameNameCardIsolated: false
           };
         }
 
         const targetNorm = normalizeAcctNameKey(acc.account_name);
-        const allLoaded = getAllLoadedRecordsDedup();
+        const sourceRecords = customRecords || getAllLoadedRecordsDedup();
         let income = 0;
         let expense = 0;
         let transferIn = 0;
         let transferOut = 0;
 
-        for (const r of allLoaded) {
+        for (const r of sourceRecords) {
+          if (!r || r._recDeferState === 'deferred_out') continue;
           const fromNorm = normalizeAcctNameKey(r.account);
           const toNorm = normalizeAcctNameKey(r.transfer_to);
           if (r.type === 'transfer') {
             const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(String(r.note || ''));
             if (fromNorm === targetNorm) {
               transferOut += r.amount;
-            } else if (toNorm === targetNorm && !isCardPayNote) {
+            } else if (toNorm === targetNorm && (!hasSameNameCard || !isCardPayNote)) {
               transferIn += r.amount;
             }
           } else if (fromNorm === targetNorm && !isCardPayment(r.payment_method)) {
@@ -6258,7 +6268,8 @@
         expense = Math.round(expense * 100) / 100;
         transferIn = Math.round(transferIn * 100) / 100;
         transferOut = Math.round(transferOut * 100) / 100;
-        const balance = Math.round((initialBalance + income - expense + transferIn - transferOut) * 100) / 100;
+        const net = Math.round((income - expense + transferIn - transferOut) * 100) / 100;
+        const balance = Math.round((initialBalance + net) * 100) / 100;
 
         return {
           initial_balance: initialBalance,
@@ -6266,8 +6277,9 @@
           total_expense: expense,
           transfer_in: transferIn,
           transfer_out: transferOut,
+          net,
           balance,
-          isSameNameCardIsolated: true
+          isSameNameCardIsolated: hasSameNameCard
         };
       }
 
@@ -6304,7 +6316,7 @@
       function renderDrawerAccountOverview() {
         // Block 1 (Top): Cash Accounts (with balance total pill, no sort button)
         const cashAccounts = getSortedAccountsByType('cash');
-        const totalCash = cashAccounts.reduce((sum, a) => sum + a.balance, 0);
+        const totalCash = cashAccounts.reduce((sum, a) => sum + getDisplayLiquidAccountMetrics(a).balance, 0);
         el.drawerCashCount.textContent = String(cashAccounts.length);
         el.drawerCashTotal.textContent = formatMoney(totalCash);
 
@@ -6525,7 +6537,7 @@
         for (const acc of matching) {
           const label = isCard
             ? `💳 ${acc.account_name}`
-            : `${getAccountTypeIcon(acc.type)} ${acc.account_name} (${formatMoney(acc.balance)})`;
+            : `${getAccountTypeIcon(acc.type)} ${acc.account_name} (${formatMoney(getDisplayLiquidAccountMetrics(acc).balance)})`;
           optionsHtml += `<option value="${escapeHtml(acc.account_name)}">${escapeHtml(label)}</option>`;
         }
 
@@ -6553,7 +6565,8 @@
         const buildOpts = (list, placeholder, extraVal) => {
           let html = `<option value="">${escapeHtml(placeholder)}</option>`;
           for (const acc of list) {
-            html += `<option value="${escapeHtml(acc.account_name)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)} (${formatMoney(acc.balance)})</option>`;
+            const bal = getDisplayLiquidAccountMetrics(acc).balance;
+            html += `<option value="${escapeHtml(acc.account_name)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)} (${formatMoney(bal)})</option>`;
           }
           if (extraVal && !list.some((a) => a.account_name === extraVal)) {
             html += `<option value="${escapeHtml(extraVal)}">${escapeHtml(extraVal)}（原紀錄）</option>`;
@@ -7371,12 +7384,31 @@
         return clamp(dy, dm, dDay);
       }
 
+      function getPastYearDateBounds() {
+        const anchorYm = state.currentMonth || getTodayMonth();
+        const startYm = shiftMonth(anchorYm, -11);
+        return {
+          start: getMonthBounds(startYm).start,
+          end: getMonthBounds(anchorYm).end,
+          startYm,
+          endYm: anchorYm
+        };
+      }
+
+      function isReconcilePastYearRange() {
+        const start = state.reconcileStartDate;
+        const end = state.reconcileEndDate;
+        if (!start && !end) return true;
+        const pastYear = getPastYearDateBounds();
+        return start === pastYear.start && end === pastYear.end;
+      }
+
       function shiftBillingCycleRange(startDate, endDate, acctObj, deltaCycles = 1, fallbackDate = '') {
         const delta = Math.trunc(Number(deltaCycles) || 0);
         let curStart = String(startDate || '').trim();
         let curEnd = String(endDate || '').trim();
 
-        // 若目前為「全部日期」未設定起訖日，優先以該卡帳單週期或消費日推算基準週期
+        // 若目前為「近一年」或未設定單期起訖日，優先以該卡帳單週期或消費日推算基準週期
         if (!curStart || !curEnd) {
           const refDate = fallbackDate || getTodayDate();
           if (acctObj && acctObj.statement_day) {
@@ -7458,7 +7490,9 @@
         const acctObj = getSelectedReconcileAccountObj();
         if (!acctObj || acctObj.type !== 'card') return;
         flushPendingReconcileActualSave();
-        const shifted = shiftBillingCycleRange(state.reconcileStartDate, state.reconcileEndDate, acctObj, deltaCycles);
+        const baseStart = isReconcilePastYearRange() ? '' : state.reconcileStartDate;
+        const baseEnd = isReconcilePastYearRange() ? '' : state.reconcileEndDate;
+        const shifted = shiftBillingCycleRange(baseStart, baseEnd, acctObj, deltaCycles);
         if (!shifted || !shifted.start_date || !shifted.end_date) return;
 
         state.reconcileStartDate = shifted.start_date;
@@ -7479,14 +7513,14 @@
         const acctObj = getSelectedReconcileAccountObj();
         const start = state.reconcileStartDate;
         const end = state.reconcileEndDate;
-        const isAllDates = !start && !end;
+        const isPastYear = isReconcilePastYearRange();
         const monthSet = new Set();
 
-        if (isAllDates) {
-          // 「全部日期」模式：載入近 12 個月（含當月）與已快取月份，避免只抓當月而遺漏跨月紀錄
-          const anchorYm = state.currentMonth || getTodayMonth();
-          for (let offset = -11; offset <= 0; offset++) {
-            monthSet.add(shiftMonth(anchorYm, offset));
+        if (isPastYear) {
+          // 「近一年」模式：並行載入近 12 個月（含當月）與已快取月份
+          const pastYear = getPastYearDateBounds();
+          for (const ym of listMonthsInRange(pastYear.start, pastYear.end)) {
+            monthSet.add(ym);
           }
           for (const cachedYm of Object.keys(state.drawerMonthCache || {})) {
             if (/^\d{4}-\d{2}$/.test(cachedYm)) monthSet.add(cachedYm);
@@ -7592,7 +7626,8 @@
         const acctIsCard = acctObj.type === 'card';
         const start = state.reconcileStartDate;
         const end = state.reconcileEndDate;
-        const currentCycleKey = (acctIsCard && start && end)
+        const isPastYear = isReconcilePastYearRange();
+        const currentCycleKey = (acctIsCard && start && end && !isPastYear && !state.reconcileCustomRange)
           ? normalizeCycleRangeKey(`${start}~${end}`)
           : '';
         const source = Array.isArray(state.reconcileRecords)
@@ -7688,21 +7723,21 @@
           ? precomputedVisible
           : getReconcileMatchingRecordsForAccount(acctObj).visibleRecords;
         const isCard = acctObj.type === 'card';
-        const isAllDates = !state.reconcileStartDate && !state.reconcileEndDate;
+        const isPastYear = isReconcilePastYearRange();
         const filterTag = state.reconcileFilter === 'unreconciled'
           ? '未對帳'
           : (state.reconcileFilter === 'reconciled' ? '已對帳' : '');
-        const rangeTag = isAllDates
-          ? '全部日期'
+        const rangeTag = isPastYear
+          ? '近一年'
           : (isCard && !state.reconcileCustomRange ? '本期帳單' : '篩選區間');
         const scopeTag = filterTag ? `${rangeTag}·${filterTag}` : rangeTag;
 
         const activeVisibleRecords = (visibleRecords || []).filter((r) => r._recDeferState !== 'deferred_out');
-        const matchedNet = Math.round(
-          activeVisibleRecords.reduce((sum, r) => sum + getReconcileSignedAmount(r, acctObj), 0) * 100
-        ) / 100;
 
         if (isCard) {
+          const matchedNet = Math.round(
+            activeVisibleRecords.reduce((sum, r) => sum + getReconcileSignedAmount(r, acctObj), 0) * 100
+          ) / 100;
           const bookBalance = activeVisibleRecords.length === 0 ? 0 : matchedNet;
           const valueText = activeVisibleRecords.length === 0
             ? '$0'
@@ -7718,19 +7753,18 @@
           };
         }
 
-        const initialBal = Math.round((Number(acctObj.initial_balance) || 0) * 100) / 100;
-        const bookBalance = Math.round((initialBal + matchedNet) * 100) / 100;
+        const liquidMetrics = getDisplayLiquidAccountMetrics(acctObj, { records: activeVisibleRecords });
         const label = activeVisibleRecords.length === 0
           ? `帳面餘額（期初 · ${scopeTag} 0 筆）`
           : `帳面餘額（期初 + ${scopeTag}）`;
         return {
-          bookBalance,
-          matchedNet,
+          bookBalance: liquidMetrics.balance,
+          matchedNet: liquidMetrics.net,
           activeCount: activeVisibleRecords.length,
-          initialBal,
+          initialBal: liquidMetrics.initial_balance,
           scopeTag,
           label,
-          valueText: formatMoney(bookBalance)
+          valueText: formatMoney(liquidMetrics.balance)
         };
       }
 
@@ -8022,7 +8056,7 @@
         const cycle = getAccountBillingCycle(acctObj);
         const hasCycle = Boolean(isCard && cycle && cycle.start_date && cycle.end_date);
         const hasActiveRange = Boolean(state.reconcileStartDate && state.reconcileEndDate);
-        const isAllRangeActive = !state.reconcileStartDate && !state.reconcileEndDate;
+        const isPastYearActive = isReconcilePastYearRange();
         const curMonthBounds = getMonthBounds(state.currentMonth || getTodayMonth());
         const isMonthActive = Boolean(
           isBankOrCash &&
@@ -8032,7 +8066,8 @@
         const isCycleActive = Boolean(
           hasCycle &&
           hasActiveRange &&
-          !state.reconcileCustomRange
+          !state.reconcileCustomRange &&
+          !isPastYearActive
         );
 
         el.recApplyMonthBtn.classList.toggle('hidden', !isBankOrCash);
@@ -8043,15 +8078,15 @@
         el.recApplyCycleBtn.classList.toggle('active', isCycleActive);
         el.recApplyCycleBtn.setAttribute('aria-pressed', String(isCycleActive));
 
-        el.recAllRangeBtn.classList.toggle('active', isAllRangeActive);
-        el.recAllRangeBtn.setAttribute('aria-pressed', String(isAllRangeActive));
+        el.recAllRangeBtn.classList.toggle('active', isPastYearActive);
+        el.recAllRangeBtn.setAttribute('aria-pressed', String(isPastYearActive));
 
         el.recCycleBar.classList.toggle('hidden', !isCard);
         el.recCycleNav.classList.toggle('hidden', !(isCard && (hasCycle || hasActiveRange)));
 
         if (hasCycle) {
           el.recCycleInfo.className = 'billing-cycle-pill tabular';
-          if (hasActiveRange) {
+          if (hasActiveRange && !state.reconcileCustomRange && !isPastYearActive) {
             const activeDue = computeCycleDueDateForEnd(
               state.reconcileEndDate,
               acctObj.statement_day,
@@ -8780,7 +8815,7 @@
           const isActive = Boolean(editingKey && editingKey === acc.account_key);
           const rightText = acc.type === 'card'
             ? `剩 ${formatMoney(getCardCreditMetrics(acc).remaining)}`
-            : formatMoney(acc.balance);
+            : formatMoney(getDisplayLiquidAccountMetrics(acc).balance);
           return `
             <button type="button" class="acct-mgr-item ${isActive ? 'active' : ''}" data-pick-account-key="${escapeHtml(acc.account_key)}" data-pick-account="${escapeHtml(acc.account_name)}" data-pick-account-type="${escapeHtml(acc.type)}">
               <div class="acct-mgr-left">
@@ -9649,12 +9684,13 @@
 
         el.recAllRangeBtn.addEventListener('click', () => {
           flushPendingReconcileActualSave();
-          state.reconcileStartDate = '';
-          state.reconcileEndDate = '';
-          state.reconcilePeriodLabel = state.currentMonth;
+          const pastYear = getPastYearDateBounds();
+          state.reconcileStartDate = pastYear.start;
+          state.reconcileEndDate = pastYear.end;
+          state.reconcilePeriodLabel = formatCycleRangeLabel(pastYear.start, pastYear.end);
           state.reconcileCustomRange = true;
-          el.recStartDate.value = '';
-          el.recEndDate.value = '';
+          el.recStartDate.value = pastYear.start;
+          el.recEndDate.value = pastYear.end;
           state.reconcileCheckedIds.clear();
           restoreReconcileStateForCurrentPeriod();
           renderReconcileTab();
