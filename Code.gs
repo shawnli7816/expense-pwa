@@ -351,6 +351,10 @@ function normalizeAccountType_(val) {
   return 'bank';
 }
 
+function normalizeAccountNameKey_(val) {
+  return String(val || '').trim().toLowerCase();
+}
+
 function normalizeRecordType_(typeVal, txKindVal) {
   const kind = String(txKindVal || '').trim().toLowerCase();
   const t = String(typeVal || '').trim().toLowerCase();
@@ -733,7 +737,8 @@ function doGet(e) {
     const accMap = getHeaderMap_(accHeaderRow, ACCOUNT_HEADERS);
     const paymentDayCol = resolveAccountPaymentDayCol_(accHeaderRow, accMap);
     const rawAccounts = [];
-    const cardBankByAccount = {}; // { [cardAccountName]: bankName }
+    const cardBankByNormName = {};   // { [normName]: bankName }
+    const hasLiquidByNormName = {};  // { [normName]: true }
 
     for (let i = 1; i < accValues.length; i++) {
       const row = accValues[i];
@@ -741,6 +746,7 @@ function doGet(e) {
       if (!name) continue;
 
       const type = normalizeAccountType_(row[accMap.type]);
+      const normName = normalizeAccountNameKey_(name);
       const initialBalance = Number(row[accMap.initial_balance]) || 0;
       const bankName = String(row[accMap.bank_name] || '').trim();
       const creditLimit = Math.max(Number(row[accMap.credit_limit]) || 0, 0);
@@ -771,25 +777,28 @@ function doGet(e) {
       });
 
       if (type === 'card') {
-        cardBankByAccount[name] = bankName || name;
+        cardBankByNormName[normName] = bankName || name;
+      } else {
+        hasLiquidByNormName[normName] = true;
       }
     }
 
-    // 2. 掃描全部 Records（跨月累計帳戶餘額、信用卡已用額度、分期群組）
+    // 2. 掃描全部 Records（依帳戶類型隔離累計帳戶餘額、信用卡已用額度、分期群組）
     const recValues = recordsSheet.getDataRange().getValues();
     const recMap = getHeaderMap_(recValues[0] || [], RECORD_HEADERS);
 
     const monthRecords = [];
-    const accountStats = {};       // { [accountName]: { income, expense, transfer_in, transfer_out } }
-    const cardUsedByAccount = {};  // { [cardAccountName]: number }
-    const allInstGroups = {};      // { [groupId]: [{ id, date, amount, installment_info }] }
+    const accountStats = {};        // { ['liquid::' | 'card::' + normName]: { income, expense, transfer_in, transfer_out } }
+    const cardUsedByNormName = {};  // { [normName]: number }
+    const allInstGroups = {};       // { [groupId]: [{ id, date, amount, installment_info }] }
     const referencedGroupIds = {};
 
-    function ensureStat_(acctName) {
-      if (!accountStats[acctName]) {
-        accountStats[acctName] = { income: 0, expense: 0, transfer_in: 0, transfer_out: 0 };
+    function ensureStat_(bucket, normName) {
+      const key = bucket + '::' + normName;
+      if (!accountStats[key]) {
+        accountStats[key] = { income: 0, expense: 0, transfer_in: 0, transfer_out: 0 };
       }
-      return accountStats[acctName];
+      return accountStats[key];
     }
 
     for (let i = 1; i < recValues.length; i++) {
@@ -823,25 +832,46 @@ function doGet(e) {
       const periodLabel = String(row[recMap.period_label] || '').trim();
       const deferredBillingCycle = String(row[recMap.deferred_billing_cycle] || '').trim();
 
-      // 累計帳戶收支與互轉
+      // 累計帳戶收支與互轉（嚴格隔離銀行／現金 liquid 與信用卡 card，避免同名銀行與信用卡混算）
+      const acctNorm = normalizeAccountNameKey_(account);
+      const transferToNorm = normalizeAccountNameKey_(transferTo);
+
       if (recType === 'transfer') {
-        if (account) {
-          ensureStat_(account).transfer_out += amount;
+        const isCardPayNote = /繳卡費|信用卡繳費|卡費/.test(note);
+        if (acctNorm) {
+          const outBucket = hasLiquidByNormName[acctNorm]
+            ? 'liquid'
+            : (cardBankByNormName[acctNorm] ? 'card' : 'liquid');
+          ensureStat_(outBucket, acctNorm).transfer_out += amount;
         }
-        if (transferTo) {
-          ensureStat_(transferTo).transfer_in += amount;
+        if (transferToNorm) {
+          const toHasLiquid = Boolean(hasLiquidByNormName[transferToNorm]);
+          const toHasCard = Boolean(cardBankByNormName[transferToNorm]);
+          let inBucket = 'liquid';
+          if (toHasCard && !toHasLiquid) {
+            inBucket = 'card';
+          } else if (toHasCard && toHasLiquid) {
+            // 同名銀行與信用卡共存：同名轉帳或備註為繳卡費歸入信用卡轉入，其餘歸入銀行轉入
+            inBucket = (acctNorm === transferToNorm || isCardPayNote) ? 'card' : 'liquid';
+          }
+          ensureStat_(inBucket, transferToNorm).transfer_in += amount;
         }
       } else if (recType === 'income') {
-        if (account) {
-          ensureStat_(account).income += amount;
+        if (acctNorm) {
+          const isCardIncome = isCardPaymentMethod_(rawPayMethod) ||
+            (Boolean(cardBankByNormName[acctNorm]) && !hasLiquidByNormName[acctNorm]);
+          ensureStat_(isCardIncome ? 'card' : 'liquid', acctNorm).income += amount;
         }
       } else {
-        if (account) {
-          ensureStat_(account).expense += amount;
-        }
-        // 信用卡已用額度：payment_method 為 card（或舊值「信用卡」）且 account 屬於信用卡帳戶，依 expense 累計
-        if (account && (isCardPaymentMethod_(rawPayMethod) || cardBankByAccount[account])) {
-          cardUsedByAccount[account] = (cardUsedByAccount[account] || 0) + amount;
+        if (acctNorm) {
+          const isCardExpense = isCardPaymentMethod_(rawPayMethod) ||
+            (Boolean(cardBankByNormName[acctNorm]) && !hasLiquidByNormName[acctNorm]);
+          if (isCardExpense) {
+            ensureStat_('card', acctNorm).expense += amount;
+            cardUsedByNormName[acctNorm] = (cardUsedByNormName[acctNorm] || 0) + amount;
+          } else {
+            ensureStat_('liquid', acctNorm).expense += amount;
+          }
         }
       }
 
@@ -907,7 +937,9 @@ function doGet(e) {
 
     const bankGroupMap = {}; // { [bankName]: { bank_name, credit_limit, used_credit, cards: [] } }
     const accounts = rawAccounts.map(function (acc) {
-      const stats = accountStats[acc.account_name] || {
+      const normName = normalizeAccountNameKey_(acc.account_name);
+      const statBucket = acc.type === 'card' ? 'card' : 'liquid';
+      const stats = accountStats[statBucket + '::' + normName] || {
         income: 0,
         expense: 0,
         transfer_in: 0,
@@ -916,7 +948,7 @@ function doGet(e) {
       const balance = round2_(
         acc.initial_balance + stats.income - stats.expense + stats.transfer_in - stats.transfer_out
       );
-      const cardUsed = round2_(cardUsedByAccount[acc.account_name] || 0);
+      const cardUsed = acc.type === 'card' ? round2_(cardUsedByNormName[normName] || 0) : 0;
       const cardOpeningAdj = acc.type === 'card' ? round2_(acc.opening_adjustment || 0) : 0;
 
       if (acc.type === 'card') {
