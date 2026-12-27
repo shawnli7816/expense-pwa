@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#111827">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="輕記帳">
-  <meta name="description" content="手機優先的個人收支記帳 PWA，支援當日支出、多帳戶、信用卡獨立額度分期、帳單對帳與週期性支付">
-  <title>輕記帳 — PWA 記帳本</title>
+  <meta name="apple-mobile-web-app-title" content="SH Ledger">
+  <meta name="description" content="SH Ledger — 手機優先的個人收支記帳 PWA，支援當日支出、多帳戶、信用卡獨立額度分期、帳單對帳與週期性支付">
+  <title>SH Ledger</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <style>
     :root {
       --bg: #f4f6f9;
@@ -134,23 +135,27 @@
     }
 
     .top-bar-inner {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
     }
 
     .top-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-self: start;
       flex-shrink: 0;
     }
 
     .brand {
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: -0.02em;
+      justify-self: center;
+      font-weight: 700;
+      font-size: 21px;
+      letter-spacing: 0.5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      color: var(--text);
     }
 
     .month-nav {
@@ -197,6 +202,7 @@
     .top-actions {
       display: flex;
       align-items: center;
+      justify-self: end;
       gap: 4px;
       flex-shrink: 0;
     }
@@ -268,11 +274,17 @@
 
     .drawer-title {
       margin: 0;
-      font-size: 16.5px;
+      min-width: 0;
+      flex: 1;
+      font-size: 16px;
       font-weight: 800;
-      display: flex;
-      align-items: center;
-      gap: 7px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drawer-header .icon-btn {
+      flex-shrink: 0;
     }
 
     .drawer-tabs {
@@ -1003,6 +1015,99 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .rec-pay-card-box.is-paid {
+      border-color: #86efac;
+      background: #f0fdf4;
+    }
+
+    .rec-pay-card-box.is-paid .rec-pay-card-title {
+      color: #047857;
+    }
+
+    .rec-pay-card-box.is-paid #rec-pay-submit-btn:disabled {
+      background: #059669 !important;
+      color: #ffffff;
+      opacity: 1;
+      cursor: default;
+    }
+
+    .rec-paid-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: #dcfce7;
+      border: 1px solid #86efac;
+    }
+
+    .rec-paid-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #047857;
+    }
+
+    .rec-paid-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rec-paid-link {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0369a1;
+      background: transparent;
+      border: none;
+      padding: 2px 4px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .rec-paid-link:hover {
+      color: #0c4a6e;
+    }
+
+    .rec-paid-link.danger {
+      color: #be123c;
+    }
+
+    .rec-paid-link.danger:hover {
+      color: #881337;
+    }
+
+    .rec-actual-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .rec-sync-status {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .rec-sync-status.syncing {
+      color: #0284c7;
+    }
+
+    .rec-sync-status.saved {
+      color: #059669;
+    }
+
+    .rec-sync-status.local {
+      color: #b45309;
     }
 
     .rec-pay-card-header {
@@ -1407,6 +1512,32 @@
       color: var(--text);
     }
 
+    .rec-edit-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .rec-edit-btn:hover:not(:disabled) {
+      background: #f0fdfa;
+      border-color: #5eead4;
+      color: #0f766e;
+    }
+
+    .rec-edit-btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
     .rec-delete-btn {
       width: 28px;
       height: 28px;
@@ -1767,15 +1898,41 @@
     .stat-dot.expense { background: #fb7185; }
     .summary-stat-value { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 
-    .monthly-strip {
-      margin-top: 13px;
-      padding-top: 11px;
-      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    .drawer-monthly-summary-card {
+      --hero-c1: #134E4A;
+      --hero-c2: #115E59;
+      --hero-shadow: rgba(19, 78, 74, 0.24);
+      --drawer-stat-bg: rgba(15, 23, 42, 0.28);
+      margin: 12px 0 14px;
+      padding: 13px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-color: var(--hero-c1);
+      background-image: linear-gradient(135deg, var(--hero-c1) 0%, var(--hero-c2) 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px var(--hero-shadow);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
       position: relative;
-      z-index: 1;
+      overflow: hidden;
+      transition:
+        --hero-c1 0.45s ease,
+        --hero-c2 0.45s ease,
+        background-color 0.45s ease,
+        box-shadow 0.45s ease;
+    }
+
+    .drawer-monthly-summary-card::after {
+      content: "";
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 70%);
+      top: -55px;
+      right: -45px;
+      pointer-events: none;
     }
 
     .monthly-strip-top {
@@ -1783,23 +1940,31 @@
       align-items: center;
       justify-content: space-between;
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.78);
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      position: relative;
+      z-index: 1;
     }
 
     .monthly-strip-values {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
+      position: relative;
+      z-index: 1;
     }
 
     .mini-stat {
-      background: rgba(15, 23, 42, 0.24);
+      background: var(--drawer-stat-bg, rgba(15, 23, 42, 0.28));
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 10px;
-      padding: 6px 9px;
+      padding: 7px 10px;
+      transition: background-color 0.35s ease;
     }
 
-    .mini-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.68); }
-    .mini-stat-value { font-size: 13.5px; font-weight: 700; margin-top: 1px; }
+    .mini-stat-label { font-size: 11px; color: rgba(255, 255, 255, 0.82); }
+    .mini-stat-value { font-size: 14px; font-weight: 700; margin-top: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22); }
 
     /* Quick Drawer Shortcut Row */
     .quick-shortcuts {
@@ -2842,7 +3007,7 @@
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
   <aside id="side-drawer" class="side-drawer" role="dialog" aria-modal="true" aria-label="功能抽屜選單" aria-hidden="true">
     <div class="drawer-header">
-      <h2 class="drawer-title">☰ 輕記帳選單</h2>
+      <h2 class="drawer-title">☰ SH Ledger 帳務細項選單</h2>
       <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="關閉選單">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <path d="M18 6 6 18M6 6l12 12"/>
@@ -2960,6 +3125,24 @@
               <button id="drawer-records-today-btn" class="mini-edit-pill" type="button">回當月</button>
             </div>
           </div>
+
+          <div id="drawer-monthly-summary-card" class="drawer-monthly-summary-card" data-month-theme="12" aria-label="當月收支彙總（不含轉帳）">
+            <div class="monthly-strip-top">
+              <span id="summary-month-title">2026年12月 彙總（不含轉帳）</span>
+              <span id="summary-count" class="tabular">收支 0 筆</span>
+            </div>
+            <div class="monthly-strip-values tabular">
+              <div class="mini-stat">
+                <div class="mini-stat-label">當月收入</div>
+                <div id="summary-income" class="mini-stat-value" style="color:#6ee7b7;">$0</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">當月支出</div>
+                <div id="summary-expense" class="mini-stat-value" style="color:#fda4af;">$0</div>
+              </div>
+            </div>
+          </div>
+
           <div class="drawer-sec-header" style="flex-wrap:wrap;gap:6px;">
             <h3 id="drawer-records-title" class="drawer-sec-title">📋 收支與轉帳明細</h3>
             <button id="drawer-records-sort-btn" class="sort-toggle-btn" type="button" title="切換日期排序方向">↓ 新→舊</button>
@@ -2991,7 +3174,8 @@
         <section class="drawer-section" aria-label="帳戶對帳設定">
           <div class="drawer-sec-header" style="flex-wrap:wrap;gap:6px;">
             <h3 class="drawer-sec-title">✅ 帳戶與帳單對帳</h3>
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button id="rec-apply-month-btn" class="text-action-btn hidden" type="button" title="將對帳日期重設為當月 1 號至月底">當月</button>
               <button id="rec-apply-cycle-btn" class="text-action-btn hidden" type="button">套用帳單週期</button>
               <button id="rec-all-range-btn" class="mini-edit-pill" type="button" title="清除日期篩選，顯示全部日期">全部日期</button>
             </div>
@@ -3000,9 +3184,9 @@
           <div class="input-group" style="margin-bottom:10px;">
             <label class="field-label" for="rec-account-select">選擇對帳帳戶</label>
             <div class="rec-acct-type-tabs" role="tablist" aria-label="對帳帳戶類別">
-              <button class="rec-acct-type-btn active" type="button" role="tab" data-rec-acct-type="bank" aria-selected="true">🏦 銀行帳戶</button>
-              <button class="rec-acct-type-btn" type="button" role="tab" data-rec-acct-type="card" aria-selected="false">💳 信用卡</button>
               <button class="rec-acct-type-btn" type="button" role="tab" data-rec-acct-type="cash" aria-selected="false">💵 現金</button>
+              <button class="rec-acct-type-btn" type="button" role="tab" data-rec-acct-type="bank" aria-selected="false">🏦 銀行帳戶</button>
+              <button class="rec-acct-type-btn active" type="button" role="tab" data-rec-acct-type="card" aria-selected="true">💳 信用卡</button>
             </div>
             <select id="rec-account-select" class="rec-account-select-lg"></select>
           </div>
@@ -3029,6 +3213,13 @@
               <div class="input-group" style="margin-bottom:0;">
                 <label class="field-label" for="rec-pay-source" style="color:#1e40af;">支付來源</label>
                 <select id="rec-pay-source" class="select-input" style="height:38px;background-color:#fff;font-size:13px;"></select>
+              </div>
+            </div>
+            <div id="rec-pay-paid-bar" class="rec-paid-bar hidden">
+              <span id="rec-pay-paid-info" class="rec-paid-badge tabular">✓ 已繳費</span>
+              <div class="rec-paid-actions">
+                <button id="rec-pay-repay-btn" class="rec-paid-link" type="button">補繳／重新繳費</button>
+                <button id="rec-pay-unmark-btn" class="rec-paid-link danger" type="button">取消已繳費標記</button>
               </div>
             </div>
             <div id="rec-pay-error-box" class="inline-error hidden" style="margin:0;" role="alert"></div>
@@ -3064,7 +3255,10 @@
           </div>
 
           <div class="input-group" style="margin-bottom:4px;">
-            <label class="field-label" for="rec-actual-amount">銀行／帳單實際金額（NT$）</label>
+            <div class="rec-actual-label-row">
+              <label class="field-label" for="rec-actual-amount" style="margin:0;">銀行／帳單實際金額（NT$）</label>
+              <span id="rec-actual-sync-status" class="rec-sync-status hidden"></span>
+            </div>
             <input id="rec-actual-amount" class="text-input tabular" type="number" inputmode="decimal" step="any" placeholder="輸入銀行餘額或信用卡本期帳單金額" style="height:40px;">
           </div>
 
@@ -3111,25 +3305,9 @@
               <path d="M4 6h16M4 12h16M4 18h16"/>
             </svg>
           </button>
-          <span class="brand">輕記帳</span>
         </div>
 
-        <nav class="month-nav" aria-label="月份切換">
-          <button id="prev-month-btn" class="month-btn" type="button" aria-label="上個月">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m15 18-6-6 6-6"/>
-            </svg>
-          </button>
-          <label class="month-picker-wrap">
-            <span id="month-label" class="tabular">2026年12月</span>
-            <input id="month-picker" class="month-picker-input" type="month" aria-label="選擇月份">
-          </label>
-          <button id="next-month-btn" class="month-btn" type="button" aria-label="下個月">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m9 18 6-6-6-6"/>
-            </svg>
-          </button>
-        </nav>
+        <span class="brand">SH Ledger</span>
 
         <div class="top-actions">
           <button id="refresh-btn" class="icon-btn" type="button" aria-label="重新整理資料" title="重新整理">
@@ -3200,23 +3378,6 @@
             <div id="hero-expense" class="summary-stat-value tabular">$0</div>
           </div>
         </div>
-
-        <div class="monthly-strip">
-          <div class="monthly-strip-top">
-            <span id="summary-month-title">2026年12月 彙總（不含轉帳）</span>
-            <span id="summary-count" class="tabular">收支 0 筆</span>
-          </div>
-          <div class="monthly-strip-values tabular">
-            <div class="mini-stat">
-              <div class="mini-stat-label">當月收入</div>
-              <div id="summary-income" class="mini-stat-value" style="color:#6ee7b7;">$0</div>
-            </div>
-            <div class="mini-stat">
-              <div class="mini-stat-label">當月支出</div>
-              <div id="summary-expense" class="mini-stat-value" style="color:#fda4af;">$0</div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- Quick Drawer Tab Shortcuts -->
@@ -3231,7 +3392,7 @@
         </button>
         <button class="shortcut-btn" type="button" data-open-drawer-tab="records">
           <span class="shortcut-ico">📋</span>
-          <span>當月明細</span>
+          <span>收支明細</span>
         </button>
         <button class="shortcut-btn" type="button" data-open-drawer-tab="rules">
           <span class="shortcut-ico">🔁</span>
@@ -3399,7 +3560,7 @@
             <h2 id="daily-expense-title" class="card-title">當日支出</h2>
             <span id="daily-expense-subtotal" class="daily-subtotal-badge tabular">小計 $0</span>
           </div>
-          <button id="open-full-records-btn" class="text-action-btn" type="button">當月明細 ›</button>
+          <button id="open-full-records-btn" class="text-action-btn" type="button">收支明細 ›</button>
         </div>
 
         <div class="daily-date-bar" aria-label="切換當日支出日期">
@@ -3712,6 +3873,22 @@
     </div>
   </div>
 
+  <!-- Unmark Paid & Delete Payment Tx Confirm Modal -->
+  <div id="unmark-paid-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unmark-paid-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="unmark-paid-modal-title" class="modal-title">確定要取消已繳費標記並刪帳嗎？</h2>
+      </div>
+      <p id="unmark-paid-desc" style="margin:0;color:var(--text-secondary);font-size:14px;line-height:1.5;">將同時解除本期「已繳費」狀態，並自動刪除這筆繳費紀錄：</p>
+      <div id="unmark-paid-preview" class="confirm-preview tabular"></div>
+      <div id="unmark-paid-error" class="inline-error hidden" style="margin:0;" role="alert"></div>
+      <div class="modal-actions">
+        <button id="cancel-unmark-paid-btn" type="button" class="secondary-btn">取消</button>
+        <button id="confirm-unmark-paid-btn" type="button" class="danger-btn" style="background:#dc2626;color:#fff;">確認取消並刪帳</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -3723,6 +3900,7 @@
         apiUrl: 'expense_pwa_api_url',
         token: 'expense_pwa_token',
         reconcileActualDrafts: 'expense_pwa_reconcile_actual_by_account',
+        reconcileStates: 'expense_pwa_reconcile_states_v1',
         collapsedBankAccounts: 'collapsed_bank_accounts',
         collapsedCashAccounts: 'collapsed_cash_accounts',
         collapsedCardAccounts: 'collapsed_card_accounts',
@@ -3822,6 +4000,7 @@
         drawerRecordsLoading: false,
         recordsSortDir: 'desc',   // 'desc' (新→舊) | 'asc' (舊→新)
         reconcileSortDir: 'desc', // 'desc' (新→舊) | 'asc' (舊→新)
+        quickAcctEditDailyId: '',
         quickAcctEditTxId: '',
         quickAcctEditRecId: '',
         quickAcctSavingId: '',
@@ -3839,6 +4018,12 @@
         reconcileAccountKey: '', // `${type}::${account_name}`
         reconcileAccount: '',
         reconcileActualByAccount: {}, // { [`${type}::${account_name}`]: string }
+        reconcileStatesByKey: {},     // { [`${type}::${account_name}::${period_key}`]: { actual_amount, paid_flag, paid_at, paid_amount, updated_at } }
+        reconcileActualSaveTimer: null,
+        reconcilePendingActualPayload: null,
+        reconcilePayOverrideKey: '',
+        reconcileUnmarkingPaid: false,
+        pendingUnmarkPaidCtx: null,
         reconcileFilter: 'all', // 'all' | 'unreconciled' | 'reconciled'
         reconcileStartDate: '',
         reconcileEndDate: '',
@@ -3860,6 +4045,7 @@
         savingRule: false,
         editingId: null,
         editingRecord: null,
+        editReturnToReconcile: false,
         activeChartCategory: null,
         pendingDeleteRecord: null,
         pendingRedistPayload: null,
@@ -3918,6 +4104,7 @@
         rulesListContainer: document.getElementById('rules-list-container'),
         recAcctTypeBtns: document.querySelectorAll('[data-rec-acct-type]'),
         recAccountSelect: document.getElementById('rec-account-select'),
+        recApplyMonthBtn: document.getElementById('rec-apply-month-btn'),
         recApplyCycleBtn: document.getElementById('rec-apply-cycle-btn'),
         recAllRangeBtn: document.getElementById('rec-all-range-btn'),
         recCycleBar: document.getElementById('rec-cycle-bar'),
@@ -3934,12 +4121,17 @@
         recCheckedCount: document.getElementById('rec-checked-count'),
         recCheckedSubtotal: document.getElementById('rec-checked-subtotal'),
         recActualAmount: document.getElementById('rec-actual-amount'),
+        recActualSyncStatus: document.getElementById('rec-actual-sync-status'),
         recDiffBox: document.getElementById('rec-diff-box'),
         recDiffVal: document.getElementById('rec-diff-val'),
         recPayCardBox: document.getElementById('rec-pay-card-box'),
         recPayDate: document.getElementById('rec-pay-date'),
         recPayAmount: document.getElementById('rec-pay-amount'),
         recPaySource: document.getElementById('rec-pay-source'),
+        recPayPaidBar: document.getElementById('rec-pay-paid-bar'),
+        recPayPaidInfo: document.getElementById('rec-pay-paid-info'),
+        recPayRepayBtn: document.getElementById('rec-pay-repay-btn'),
+        recPayUnmarkBtn: document.getElementById('rec-pay-unmark-btn'),
         recPayErrorBox: document.getElementById('rec-pay-error-box'),
         recPaySubmitBtn: document.getElementById('rec-pay-submit-btn'),
         recListCount: document.getElementById('rec-list-count'),
@@ -3975,6 +4167,7 @@
         heroIncome: document.getElementById('hero-income'),
         heroExpense: document.getElementById('hero-expense'),
 
+        drawerMonthlySummaryCard: document.getElementById('drawer-monthly-summary-card'),
         summaryMonthTitle: document.getElementById('summary-month-title'),
         summaryCount: document.getElementById('summary-count'),
         summaryIncome: document.getElementById('summary-income'),
@@ -4121,6 +4314,13 @@
         confirmDeleteOneBtn: document.getElementById('confirm-delete-one-btn'),
         confirmDeleteGroupBtn: document.getElementById('confirm-delete-group-btn'),
         cancelDeleteGroupBtn: document.getElementById('cancel-delete-group-btn'),
+
+        unmarkPaidModal: document.getElementById('unmark-paid-modal'),
+        unmarkPaidDesc: document.getElementById('unmark-paid-desc'),
+        unmarkPaidPreview: document.getElementById('unmark-paid-preview'),
+        unmarkPaidError: document.getElementById('unmark-paid-error'),
+        cancelUnmarkPaidBtn: document.getElementById('cancel-unmark-paid-btn'),
+        confirmUnmarkPaidBtn: document.getElementById('confirm-unmark-paid-btn'),
 
         toast: document.getElementById('toast')
       };
@@ -4333,6 +4533,8 @@
         el.drawerRecordsTitle.textContent = `📋 ${recordsLabel} 收支與轉帳明細`;
         el.drawerRecordsMonthLabel.textContent = recordsLabel;
         if (el.drawerRecordsMonthPicker) el.drawerRecordsMonthPicker.value = recordsYm;
+        if (el.summaryMonthTitle) el.summaryMonthTitle.textContent = `${recordsLabel} 彙總（不含轉帳）`;
+        applyDrawerRecordsSummaryTheme(recordsYm);
       }
 
       function getDrawerMonthRecords(ym) {
@@ -4457,6 +4659,15 @@
         } catch {
           state.reconcileActualByAccount = {};
         }
+        try {
+          const rawRecStates = localStorage.getItem(STORAGE_KEYS.reconcileStates);
+          const parsedStates = rawRecStates ? JSON.parse(rawRecStates) : null;
+          state.reconcileStatesByKey = (parsedStates && typeof parsedStates === 'object' && !Array.isArray(parsedStates))
+            ? parsedStates
+            : {};
+        } catch {
+          state.reconcileStatesByKey = {};
+        }
         state.collapsedBankAccounts = localStorage.getItem(STORAGE_KEYS.collapsedBankAccounts) === 'true';
         state.collapsedCashAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCashAccounts) === 'true';
         state.collapsedCardAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCardAccounts) === 'true';
@@ -4500,19 +4711,28 @@
 
       function sortAccountSliceByOrder(items) {
         const list = Array.isArray(items) ? items : [];
+        const savedOrderKeys = [];
+        if (Array.isArray(state.accountOrderBankCash)) savedOrderKeys.push(...state.accountOrderBankCash);
+        if (Array.isArray(state.accountOrderCard)) savedOrderKeys.push(...state.accountOrderCard);
+        const savedIndexMap = new Map(savedOrderKeys.map((k, idx) => [k, idx]));
+
         return list
           .map((acc, origIdx) => {
             const hasOrder = hasValidSortOrder(acc);
+            const accKey = (acc && acc.account_key) || (acc ? makeAccountKey(acc.type, acc.account_name) : '');
+            const hasSavedIdx = accKey && savedIndexMap.has(accKey);
             return {
               acc,
               origIdx,
               hasOrder,
-              order: hasOrder ? Number(acc.sort_order) : Number.MAX_SAFE_INTEGER
+              order: hasOrder ? Number(acc.sort_order) : Number.MAX_SAFE_INTEGER,
+              savedIdx: hasSavedIdx ? savedIndexMap.get(accKey) : Number.MAX_SAFE_INTEGER
             };
           })
           .sort((a, b) => {
             if (a.hasOrder !== b.hasOrder) return a.hasOrder ? -1 : 1;
             if (a.order !== b.order) return a.order - b.order;
+            if (a.savedIdx !== b.savedIdx) return a.savedIdx - b.savedIdx;
             return a.origIdx - b.origIdx;
           })
           .map((entry) => entry.acc);
@@ -4647,6 +4867,290 @@
         }
       }
 
+      function getReconcilePeriodKey(startDate = state.reconcileStartDate, endDate = state.reconcileEndDate) {
+        const s = String(startDate || '').trim();
+        const e = String(endDate || '').trim();
+        if (s && e) return `${s}_${e}`;
+        if (!s && !e) return 'all';
+        return `${s || 'start'}_${e || 'end'}`;
+      }
+
+      function makeReconcileStateKey(accountKey, periodKey) {
+        const ak = String(accountKey || '').trim();
+        const pk = String(periodKey || '').trim();
+        if (!ak || !pk) return '';
+        return `${ak}::${pk}`;
+      }
+
+      function getCurrentReconcileContext() {
+        const acctObj = getSelectedReconcileAccountObj();
+        const accountKey = (acctObj && acctObj.account_key) || state.reconcileAccountKey || '';
+        const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
+        const stateKey = makeReconcileStateKey(accountKey, periodKey);
+        return { acctObj, accountKey, periodKey, stateKey };
+      }
+
+      function normalizeReconcileStateEntry(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const accountType = raw.account_type ? normalizeAccountType(raw.account_type) : '';
+        const accountName = String(raw.account_name || '').trim();
+        const accountId = String(raw.account_id || '').trim() ||
+          (accountType && accountName ? makeAccountKey(accountType, accountName) : '');
+        const periodKey = String(raw.period_key || '').trim();
+        const stateKey = String(raw.state_key || '').trim() || makeReconcileStateKey(accountId, periodKey);
+        if (!stateKey) return null;
+
+        const rawActual = raw.actual_amount;
+        const actual_amount = (rawActual === undefined || rawActual === null)
+          ? ''
+          : String(rawActual).trim();
+
+        const rawPaidAmt = raw.paid_amount;
+        const paid_amount = (rawPaidAmt === '' || rawPaidAmt === undefined || rawPaidAmt === null || !Number.isFinite(Number(rawPaidAmt)))
+          ? ''
+          : Math.round(Number(rawPaidAmt) * 100) / 100;
+
+        return {
+          state_key: stateKey,
+          account_id: accountId,
+          account_type: accountType,
+          account_name: accountName,
+          period_key: periodKey,
+          actual_amount,
+          paid_flag: parseBool(raw.paid_flag, false),
+          paid_at: raw.paid_at ? normalizeDate(raw.paid_at) : '',
+          paid_amount,
+          payment_tx_id: String(raw.payment_tx_id ?? raw.paymentTxId ?? '').trim(),
+          paid_from_account: String(raw.paid_from_account ?? raw.paidFromAccount ?? '').trim(),
+          cleared_at: String(raw.cleared_at ?? raw.clearedAt ?? '').trim(),
+          updated_at: String(raw.updated_at || '').trim()
+        };
+      }
+
+      function persistReconcileStatesLocal() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEYS.reconcileStates,
+            JSON.stringify(state.reconcileStatesByKey || {})
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      function mergeServerReconcileStates(rawList) {
+        if (!Array.isArray(rawList)) return;
+        const nextMap = { ...(state.reconcileStatesByKey || {}) };
+        for (const raw of rawList) {
+          const entry = normalizeReconcileStateEntry(raw);
+          if (!entry) continue;
+          const existing = nextMap[entry.state_key];
+          if (!existing || !existing.updated_at || !entry.updated_at || entry.updated_at >= existing.updated_at) {
+            nextMap[entry.state_key] = entry;
+          }
+        }
+        state.reconcileStatesByKey = nextMap;
+        persistReconcileStatesLocal();
+      }
+
+      function getReconcilePeriodState(accountKey, periodKey) {
+        const stateKey = makeReconcileStateKey(accountKey, periodKey);
+        if (!stateKey) return null;
+        return (state.reconcileStatesByKey && state.reconcileStatesByKey[stateKey]) || null;
+      }
+
+      function updateLocalReconcilePeriodState(accountKey, periodKey, patch, acctObj = null) {
+        const stateKey = makeReconcileStateKey(accountKey, periodKey);
+        if (!stateKey) return null;
+        const existing = state.reconcileStatesByKey[stateKey] || {
+          state_key: stateKey,
+          account_id: accountKey,
+          account_type: (acctObj && acctObj.type) || '',
+          account_name: (acctObj && acctObj.account_name) || '',
+          period_key: periodKey,
+          actual_amount: '',
+          paid_flag: false,
+          paid_at: '',
+          paid_amount: '',
+          payment_tx_id: '',
+          paid_from_account: '',
+          cleared_at: '',
+          updated_at: ''
+        };
+        const merged = {
+          ...existing,
+          ...(acctObj ? { account_type: acctObj.type, account_name: acctObj.account_name } : {}),
+          ...patch,
+          state_key: stateKey,
+          account_id: accountKey,
+          period_key: periodKey,
+          updated_at: new Date().toISOString()
+        };
+        state.reconcileStatesByKey[stateKey] = merged;
+        persistReconcileStatesLocal();
+        return merged;
+      }
+
+      function setRecActualSyncStatus(text = '', tone = '') {
+        if (!el.recActualSyncStatus) return;
+        if (!text) {
+          el.recActualSyncStatus.textContent = '';
+          el.recActualSyncStatus.className = 'rec-sync-status hidden';
+          return;
+        }
+        el.recActualSyncStatus.textContent = text;
+        el.recActualSyncStatus.className = `rec-sync-status${tone ? ` ${tone}` : ''}`;
+      }
+
+      async function saveReconcileStateToBackend({
+        accountKey,
+        accountType = '',
+        accountName = '',
+        periodKey,
+        actual_amount,
+        paid_flag,
+        paid_at,
+        paid_amount,
+        payment_tx_id,
+        paid_from_account,
+        cleared_at,
+        showSyncIndicator = false
+      }) {
+        if (!state.apiUrl || !state.token || !accountKey || !periodKey) return { ok: false, skipped: true };
+        const stateKey = makeReconcileStateKey(accountKey, periodKey);
+        const payload = {
+          token: state.token,
+          action: 'saveReconcileState',
+          state_key: stateKey,
+          account_id: accountKey,
+          account_type: accountType,
+          account_name: accountName,
+          period_key: periodKey
+        };
+        if (actual_amount !== undefined) payload.actual_amount = actual_amount;
+        if (paid_flag !== undefined) payload.paid_flag = Boolean(paid_flag);
+        if (paid_at !== undefined) payload.paid_at = paid_at;
+        if (paid_amount !== undefined) payload.paid_amount = paid_amount;
+        if (payment_tx_id !== undefined) payload.payment_tx_id = payment_tx_id;
+        if (paid_from_account !== undefined) payload.paid_from_account = paid_from_account;
+        if (cleared_at !== undefined) payload.cleared_at = cleared_at;
+
+        if (showSyncIndicator) setRecActualSyncStatus('同步中...', 'syncing');
+
+        try {
+          const result = await postGasAction(payload);
+          if (!result || result.ok !== true) {
+            throw new Error((result && result.error) || '後端未確認儲存');
+          }
+          if (result.state) {
+            const normalized = normalizeReconcileStateEntry(result.state);
+            if (normalized) {
+              const prev = state.reconcileStatesByKey[normalized.state_key] || {};
+              state.reconcileStatesByKey[normalized.state_key] = {
+                ...prev,
+                ...normalized,
+                actual_amount: Object.prototype.hasOwnProperty.call(result.state, 'actual_amount')
+                  ? normalized.actual_amount
+                  : (prev.actual_amount ?? ''),
+                paid_flag: Object.prototype.hasOwnProperty.call(result.state, 'paid_flag')
+                  ? normalized.paid_flag
+                  : Boolean(prev.paid_flag),
+                paid_at: Object.prototype.hasOwnProperty.call(result.state, 'paid_at')
+                  ? normalized.paid_at
+                  : (prev.paid_at ?? ''),
+                paid_amount: Object.prototype.hasOwnProperty.call(result.state, 'paid_amount')
+                  ? normalized.paid_amount
+                  : (prev.paid_amount ?? ''),
+                payment_tx_id: Object.prototype.hasOwnProperty.call(result.state, 'payment_tx_id')
+                  ? normalized.payment_tx_id
+                  : (prev.payment_tx_id ?? ''),
+                paid_from_account: Object.prototype.hasOwnProperty.call(result.state, 'paid_from_account')
+                  ? normalized.paid_from_account
+                  : (prev.paid_from_account ?? ''),
+                cleared_at: Object.prototype.hasOwnProperty.call(result.state, 'cleared_at')
+                  ? normalized.cleared_at
+                  : (prev.cleared_at ?? '')
+              };
+              persistReconcileStatesLocal();
+            }
+          }
+          if (showSyncIndicator) setRecActualSyncStatus('已同步 ✓', 'saved');
+          return { ok: true, result };
+        } catch (err) {
+          console.error('GAS POST saveReconcileState error:', err);
+          if (showSyncIndicator) setRecActualSyncStatus('僅本機暫存', 'local');
+          return { ok: false, error: err.message || String(err) };
+        }
+      }
+
+      function scheduleSaveReconcileActual(rawVal, { immediate = false } = {}) {
+        const { acctObj, accountKey, periodKey, stateKey } = getCurrentReconcileContext();
+        if (!stateKey) return;
+
+        const clean = String(rawVal ?? '').trim();
+        updateLocalReconcilePeriodState(accountKey, periodKey, { actual_amount: clean }, acctObj);
+        saveReconcileActualDraftForKey(accountKey, clean);
+
+        if (state.reconcileActualSaveTimer) {
+          clearTimeout(state.reconcileActualSaveTimer);
+          state.reconcileActualSaveTimer = null;
+        }
+
+        const pending = {
+          accountKey,
+          accountType: (acctObj && acctObj.type) || state.reconcileAccountType || '',
+          accountName: (acctObj && acctObj.account_name) || state.reconcileAccount || '',
+          periodKey,
+          actual_amount: clean,
+          showSyncIndicator: true
+        };
+        state.reconcilePendingActualPayload = pending;
+
+        const runSave = () => {
+          const toSend = state.reconcilePendingActualPayload;
+          state.reconcilePendingActualPayload = null;
+          state.reconcileActualSaveTimer = null;
+          if (toSend) saveReconcileStateToBackend(toSend);
+        };
+
+        if (immediate) {
+          runSave();
+        } else {
+          setRecActualSyncStatus('準備同步...', 'syncing');
+          state.reconcileActualSaveTimer = setTimeout(runSave, 500);
+        }
+      }
+
+      function flushPendingReconcileActualSave() {
+        if (state.reconcileActualSaveTimer) {
+          clearTimeout(state.reconcileActualSaveTimer);
+          state.reconcileActualSaveTimer = null;
+        }
+        if (state.reconcilePendingActualPayload) {
+          const toSend = state.reconcilePendingActualPayload;
+          state.reconcilePendingActualPayload = null;
+          saveReconcileStateToBackend({ ...toSend, showSyncIndicator: false });
+        }
+      }
+
+      function restoreReconcileStateForCurrentPeriod({ preserveFocusedInput = false } = {}) {
+        const { accountKey, periodKey, stateKey } = getCurrentReconcileContext();
+        const entry = getReconcilePeriodState(accountKey, periodKey);
+        const savedActual = entry ? String(entry.actual_amount ?? '') : '';
+
+        if (!(preserveFocusedInput && document.activeElement === el.recActualAmount)) {
+          el.recActualAmount.value = savedActual;
+        }
+        if (state.reconcilePayOverrideKey && state.reconcilePayOverrideKey !== stateKey) {
+          state.reconcilePayOverrideKey = '';
+        }
+        if (!preserveFocusedInput) {
+          state.reconcilePayManualEdited = false;
+          el.recPayAmount.value = '';
+          setRecActualSyncStatus('');
+        }
+      }
+
       function persistReconcileActualDrafts() {
         try {
           localStorage.setItem(
@@ -4671,13 +5175,7 @@
       }
 
       function restoreReconcileActualDraftForKey(accountKey) {
-        const key = String(accountKey || '').trim();
-        const saved = (key && Object.prototype.hasOwnProperty.call(state.reconcileActualByAccount, key))
-          ? String(state.reconcileActualByAccount[key] ?? '')
-          : '';
-        el.recActualAmount.value = saved;
-        state.reconcilePayManualEdited = false;
-        el.recPayAmount.value = '';
+        restoreReconcileStateForCurrentPeriod();
       }
 
       function saveConfig(apiUrl, token) {
@@ -4693,6 +5191,7 @@
         localStorage.removeItem(STORAGE_KEYS.apiUrl);
         localStorage.removeItem(STORAGE_KEYS.token);
         localStorage.removeItem(STORAGE_KEYS.reconcileActualDrafts);
+        localStorage.removeItem(STORAGE_KEYS.reconcileStates);
         localStorage.removeItem(STORAGE_KEYS.collapsedBankAccounts);
         localStorage.removeItem(STORAGE_KEYS.collapsedCashAccounts);
         localStorage.removeItem(STORAGE_KEYS.collapsedCardAccounts);
@@ -4725,6 +5224,8 @@
         state.reconcileAccountKey = '';
         state.reconcileAccount = '';
         state.reconcileActualByAccount = {};
+        state.reconcileStatesByKey = {};
+        state.reconcilePayOverrideKey = '';
         state.reconcileStartDate = '';
         state.reconcileEndDate = '';
         state.reconcilePeriodLabel = '';
@@ -4755,10 +5256,10 @@
       // GAS API Communication
       function parseGasPayload(payload) {
         if (Array.isArray(payload)) {
-          return { rawRecords: payload, rawAccounts: [], rawCreditCards: [], rawCreditBanks: [], rawRules: [], rawGroups: {}, autoGenerated: 0 };
+          return { rawRecords: payload, rawAccounts: [], rawCreditCards: [], rawCreditBanks: [], rawRules: [], rawGroups: {}, rawReconcileStates: null, autoGenerated: 0 };
         }
         if (!payload || typeof payload !== 'object') {
-          return { rawRecords: [], rawAccounts: [], rawCreditCards: [], rawCreditBanks: [], rawRules: [], rawGroups: {}, autoGenerated: 0 };
+          return { rawRecords: [], rawAccounts: [], rawCreditCards: [], rawCreditBanks: [], rawRules: [], rawGroups: {}, rawReconcileStates: null, autoGenerated: 0 };
         }
         if (payload.ok === false || payload.success === false || payload.status === 'error') {
           throw new Error(payload.error || payload.message || '後端回傳錯誤');
@@ -4790,9 +5291,12 @@
         const rawGroups = (payload.installment_groups && typeof payload.installment_groups === 'object')
           ? payload.installment_groups
           : {};
+        const rawReconcileStates = Array.isArray(payload.reconcile_states)
+          ? payload.reconcile_states
+          : (Array.isArray(payload.reconcileStates) ? payload.reconcileStates : null);
         const autoGenerated = Number(payload.auto_generated ?? payload.recurring_generated ?? payload.generated_count ?? 0) || 0;
 
-        return { rawRecords, rawAccounts, rawCreditCards, rawCreditBanks, rawRules, rawGroups, autoGenerated };
+        return { rawRecords, rawAccounts, rawCreditCards, rawCreditBanks, rawRules, rawGroups, rawReconcileStates, autoGenerated };
       }
 
       function normalizeRecord(raw, index) {
@@ -4804,7 +5308,7 @@
           type: recType,
           tx_kind: recType === 'transfer' ? 'transfer' : String(raw.tx_kind ?? raw.txKind ?? 'normal').trim(),
           category: String(raw.category ?? raw.Category ?? raw['分類'] ?? (recType === 'transfer' ? '轉帳' : '其他')).trim() || '其他',
-          subcategory: String(raw.subcategory ?? raw.sub_category ?? raw.subCategory ?? raw['細分項'] ?? '').trim(),
+          subcategory: String(raw.subcategory ?? raw.sub_category ?? raw.subCategory ?? raw.sub_cat ?? raw.subCat ?? raw['細分項'] ?? raw['子分類'] ?? '').trim(),
           amount: Math.abs(Number(raw.amount ?? raw.Amount ?? raw['金額'] ?? 0)) || 0,
           note: String(raw.note ?? raw.memo ?? raw.remark ?? raw.description ?? raw['備註'] ?? '').trim(),
           created_at: String(raw.created_at ?? raw.createdAt ?? raw.timestamp ?? '').trim(),
@@ -4921,7 +5425,7 @@
           ? Number(raw.balance) || 0
           : initialBalance + totalIncome - totalExpense + transferIn - transferOut;
         const statementDayRaw = Number(raw.statement_day ?? raw.statementDay ?? 0);
-        const dueDayRaw = Number(raw.payment_due_day ?? raw.paymentDueDay ?? raw.due_day ?? 0);
+        const dueDayRaw = Number(raw.payment_due_day ?? raw.paymentDueDay ?? raw.payment_day ?? raw.paymentDay ?? raw.due_day ?? 0);
         const statement_day = (Number.isFinite(statementDayRaw) && statementDayRaw >= 1 && statementDayRaw <= 31) ? Math.floor(statementDayRaw) : '';
         const payment_due_day = (Number.isFinite(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 31) ? Math.floor(dueDayRaw) : '';
         const type = normalizeAccountType(raw.type);
@@ -5084,7 +5588,7 @@
             throw new Error(`後端回應非 JSON（${snippet || '無法解析'}），請確認 /exec 網址與部署權限`);
           }
 
-          const { rawRecords, rawAccounts, rawCreditCards, rawCreditBanks, rawRules, rawGroups, autoGenerated } = parseGasPayload(json);
+          const { rawRecords, rawAccounts, rawCreditCards, rawCreditBanks, rawRules, rawGroups, rawReconcileStates, autoGenerated } = parseGasPayload(json);
           state.records = rawRecords.map(normalizeRecord);
           state.drawerMonthCache = { [month]: [...state.records] };
           state.accounts = mergeNormalizedAccountsAndCreditCards(rawAccounts, rawCreditCards);
@@ -5092,6 +5596,9 @@
           state.creditBanks = rawCreditBanks.length > 0 ? rawCreditBanks : buildCreditBanksFallback(state.accounts);
           state.recurringRules = rawRules.map(normalizeRule);
           state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
+          if (Array.isArray(rawReconcileStates)) {
+            mergeServerReconcileStates(rawReconcileStates);
+          }
 
           if (autoGenerated > 0) {
             showToast(`已自動補登 ${autoGenerated} 筆到期週期性紀錄`, 'success');
@@ -5394,10 +5901,12 @@
         }
         if (findAccountByKey('bank', rec.account)) return makeAccountKey('bank', rec.account);
         if (findAccountByKey('cash', rec.account)) return makeAccountKey('cash', rec.account);
+        if (rec.account === '現金') return makeAccountKey('cash', '現金');
         return makeAccountKey('bank', rec.account);
       }
 
-      function buildQuickAccountSelectHtml(record, dataAttr) {
+      function buildQuickAccountSelectHtml(record, dataAttr, options = {}) {
+        const includeAllTypes = Boolean(options && options.includeAllTypes);
         const isCard = isCardPayment(record.payment_method);
         const currentKey = resolveRecordAccountKey(record);
         const isSaving = state.quickAcctSavingId === record.id;
@@ -5412,7 +5921,25 @@
           return `<option value="${escapeHtml(key)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
         }).join('');
 
-        if (isCard) {
+        if (includeAllTypes) {
+          const cashes = getSortedAccountsByType('cash');
+          const banks = getSortedAccountsByType('bank');
+          const cards = getSortedAccountsByType('card');
+          if (cashes.length > 0) {
+            groupsHtml += `<optgroup label="💵 現金">${renderOptions(cashes)}</optgroup>`;
+          } else {
+            const fallbackCashKey = makeAccountKey('cash', '現金');
+            const selected = fallbackCashKey === currentKey;
+            if (selected) hasCurrent = true;
+            groupsHtml += `<optgroup label="💵 現金"><option value="${escapeHtml(fallbackCashKey)}" ${selected ? 'selected' : ''}>💵 現金</option></optgroup>`;
+          }
+          if (banks.length > 0) {
+            groupsHtml += `<optgroup label="🏦 銀行帳戶">${renderOptions(banks)}</optgroup>`;
+          }
+          if (cards.length > 0) {
+            groupsHtml += `<optgroup label="💳 信用卡">${renderOptions(cards)}</optgroup>`;
+          }
+        } else if (isCard) {
           const cards = getSortedAccountsByType('card');
           if (cards.length > 0) {
             groupsHtml += `<optgroup label="💳 信用卡">${renderOptions(cards)}</optgroup>`;
@@ -5448,6 +5975,8 @@
       function renderTxItemHtml(item, options = {}) {
         const showDeferHint = Boolean(options && options.showDeferHint);
         const allowQuickAccountSwitch = Boolean(options && options.allowQuickAccountSwitch);
+        const quickAccountScope = (options && options.quickAccountScope) || 'records';
+        const includeAllAccountTypes = Boolean(options && options.includeAllAccountTypes);
         const isTransfer = item.type === 'transfer';
         const sign = isTransfer ? '' : (item.type === 'income' ? '+' : '-');
         const isEditing = state.editingId === item.id;
@@ -5459,18 +5988,26 @@
           const route = `${item.account || '未指定'} → ${item.transfer_to || '未指定'}`;
           badgeHtml = `<span class="tx-badge transfer">${escapeHtml(route)}</span>`;
         } else {
-          const isCashAcct = !isCard && Boolean(item.account && findAccountByKey('cash', item.account) && !findAccountByKey('bank', item.account));
+          const isCashAcct = !isCard && (
+            Boolean(item.account && findAccountByKey('cash', item.account) && !findAccountByKey('bank', item.account))
+            || (item.account === '現金' && !findAccountByKey('bank', item.account))
+          );
           const acctIcon = isCard ? '💳' : (isCashAcct ? '💵' : '🏦');
           const acctLabel = item.account
             ? `${acctIcon} ${item.account}`
             : (isCard ? '💳 信用卡' : '');
           if (allowQuickAccountSwitch) {
-            const isPickerOpen = state.quickAcctEditTxId === item.id;
+            const isDailyScope = quickAccountScope === 'daily';
+            const isPickerOpen = isDailyScope
+              ? state.quickAcctEditDailyId === item.id
+              : state.quickAcctEditTxId === item.id;
+            const toggleAttr = isDailyScope ? 'data-daily-acct-toggle-id' : 'data-tx-acct-toggle-id';
+            const selectAttr = isDailyScope ? 'data-daily-acct-select-id' : 'data-tx-acct-select-id';
             const isSaving = state.quickAcctSavingId === item.id;
             const clickableLabel = acctLabel || '🏦 選擇帳戶';
-            badgeHtml += `<button type="button" class="tx-badge ${isCard ? 'card' : ''} acct-clickable ${isPickerOpen ? 'active' : ''}" data-tx-acct-toggle-id="${escapeHtml(item.id)}" title="點擊切換帳戶" ${isSaving ? 'disabled' : ''}>${isSaving ? '更新中...' : `${escapeHtml(clickableLabel)} ▾`}</button>`;
+            badgeHtml += `<button type="button" class="tx-badge ${isCard ? 'card' : ''} acct-clickable ${isPickerOpen ? 'active' : ''}" ${toggleAttr}="${escapeHtml(item.id)}" title="點擊切換帳戶" ${isSaving ? 'disabled' : ''}>${isSaving ? '更新中...' : `${escapeHtml(clickableLabel)} ▾`}</button>`;
             if (isPickerOpen) {
-              quickAcctHtml = buildQuickAccountSelectHtml(item, 'data-tx-acct-select-id');
+              quickAcctHtml = buildQuickAccountSelectHtml(item, selectAttr, { includeAllTypes: includeAllAccountTypes });
             }
           } else if (acctLabel) {
             badgeHtml += `<span class="tx-badge ${isCard ? 'card' : ''}">${escapeHtml(acctLabel)}</span>`;
@@ -5560,12 +6097,26 @@
         if (metaTheme) metaTheme.setAttribute('content', theme.c1);
       }
 
+      function applyDrawerRecordsSummaryTheme(ym) {
+        if (!el.drawerMonthlySummaryCard) return;
+        const mm = String(ym || '').split('-')[1] || '12';
+        const theme = MONTH_THEMES[mm] || MONTH_THEMES['12'];
+        const isWarmOrBright = mm === '04' || mm === '07' || mm === '08' || mm === '09';
+        el.drawerMonthlySummaryCard.dataset.monthTheme = mm;
+        el.drawerMonthlySummaryCard.style.setProperty('--hero-c1', theme.c1);
+        el.drawerMonthlySummaryCard.style.setProperty('--hero-c2', theme.c2);
+        el.drawerMonthlySummaryCard.style.setProperty('--hero-shadow', theme.shadow);
+        el.drawerMonthlySummaryCard.style.setProperty(
+          '--drawer-stat-bg',
+          isWarmOrBright ? 'rgba(15, 23, 42, 0.38)' : 'rgba(15, 23, 42, 0.28)'
+        );
+      }
+
       function updateDateAndMonthUI() {
         const monthText = formatMonthLabel(state.currentMonth);
-        el.monthLabel.textContent = monthText;
-        el.monthPicker.value = state.currentMonth;
+        if (el.monthLabel) el.monthLabel.textContent = monthText;
+        if (el.monthPicker) el.monthPicker.value = state.currentMonth;
         el.heroMonthHeading.textContent = '當月收支結餘';
-        el.summaryMonthTitle.textContent = `${monthText} 彙總（不含轉帳）`;
         updateDrawerMonthBarsUI();
         el.dayPicker.value = state.selectedDate;
         el.dailyDatePicker.value = state.selectedDate;
@@ -5591,7 +6142,7 @@
           return;
         }
 
-        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyExpenses.map(renderTxItemHtml).join('')}</div>`;
+        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyExpenses.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true })).join('')}</div>`;
       }
 
       function renderLiquidAccountCardHtml(acc, group, isSorting) {
@@ -6104,11 +6655,12 @@
         }
       }
 
-      function startEditRecord(record) {
+      function startEditRecord(record, opts = {}) {
         closeDrawer();
         hideInlineError(el.txErrorBox);
         state.editingId = record.id;
         state.editingRecord = { ...record };
+        state.editReturnToReconcile = Boolean(opts && opts.returnToReconcile);
         state.entryType = record.type;
         state.installments = 1;
         state.isCustomInstallment = false;
@@ -6169,6 +6721,7 @@
       function resetFormToAddMode(resetDate = true) {
         state.editingId = null;
         state.editingRecord = null;
+        state.editReturnToReconcile = false;
         state.editingCashAccount = '';
         hideInlineError(el.txErrorBox);
         state.isCustomCategory = false;
@@ -6222,10 +6775,6 @@
         el.heroIncome.textContent = formatMoney(dayIncome);
         el.heroExpense.textContent = formatMoney(dayExpense);
         el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
-
-        el.summaryIncome.textContent = formatMoney(monthIncome);
-        el.summaryExpense.textContent = formatMoney(monthExpense);
-        el.summaryCount.textContent = `收支 ${monthNonTransferCount} 筆`;
       }
 
       function renderExpensePieChart() {
@@ -6346,6 +6895,26 @@
         `;
       }
 
+      function renderDrawerRecordsMonthlySummary(targetYm, sourceRecords) {
+        applyDrawerRecordsSummaryTheme(targetYm);
+        const recordsLabel = formatMonthLabel(targetYm);
+        let monthIncome = 0;
+        let monthExpense = 0;
+        let monthNonTransferCount = 0;
+
+        for (const r of (sourceRecords || [])) {
+          if (r.type === 'transfer' || r.tx_kind === 'transfer') continue;
+          monthNonTransferCount += 1;
+          if (r.type === 'income') monthIncome += r.amount;
+          else monthExpense += r.amount;
+        }
+
+        if (el.summaryMonthTitle) el.summaryMonthTitle.textContent = `${recordsLabel} 彙總（不含轉帳）`;
+        if (el.summaryCount) el.summaryCount.textContent = `收支 ${monthNonTransferCount} 筆`;
+        if (el.summaryIncome) el.summaryIncome.textContent = formatMoney(monthIncome);
+        if (el.summaryExpense) el.summaryExpense.textContent = formatMoney(monthExpense);
+      }
+
       function renderTransactionList() {
         ensureDrawerMonthDefaults();
         updateDrawerMonthBarsUI();
@@ -6358,6 +6927,7 @@
 
         const targetYm = state.drawerRecordsMonth || state.currentMonth;
         const sourceRecords = getDrawerMonthRecords(targetYm) || [];
+        renderDrawerRecordsMonthlySummary(targetYm, sourceRecords);
         const filtered = sourceRecords.filter((r) =>
           state.filterType === 'all' ? true : r.type === state.filterType
         );
@@ -6404,6 +6974,9 @@
         renderDrawerAccountOverview();
         renderRecurringRulesList();
         populateReconcileAccountSelect();
+        if (state.reconcileStartDate || state.reconcileEndDate || state.reconcileCustomRange) {
+          restoreReconcileStateForCurrentPeriod({ preserveFocusedInput: true });
+        }
         if (state.reconcileStartDate && state.reconcileEndDate) {
           const recAcct = getSelectedReconcileAccountObj();
           const recMonths = listMonthsInRange(state.reconcileStartDate, state.reconcileEndDate);
@@ -6464,38 +7037,39 @@
         return computeBillingCycleFallback(acc.statement_day, acc.payment_due_day);
       }
 
-      function populateReconcileAccountSelect() {
+      function populateReconcileAccountSelect({ preferFirst = false } = {}) {
         const byType = {
+          cash: getSortedAccountsByType('cash'),
           bank: getSortedAccountsByType('bank'),
-          card: getSortedAccountsByType('card'),
-          cash: getSortedAccountsByType('cash')
+          card: getSortedAccountsByType('card')
         };
 
-        // 決定目前作用中的帳戶類別（保留使用者手動切換；首次載入取第一個有帳戶的類別）
+        // 決定目前作用中的帳戶類別（保留使用者手動切換；首次載入優先預設「信用卡」）
         let activeType = state.reconcileAccountType;
-        if (!['bank', 'card', 'cash'].includes(activeType)) {
+        if (!['cash', 'bank', 'card'].includes(activeType)) {
           const curAcc = findAccountByKey(state.reconcileAccountKey);
           if (curAcc) activeType = curAcc.type;
-          else if (byType.bank.length > 0) activeType = 'bank';
           else if (byType.card.length > 0) activeType = 'card';
+          else if (byType.bank.length > 0) activeType = 'bank';
           else if (byType.cash.length > 0) activeType = 'cash';
-          else activeType = 'bank';
+          else activeType = 'card';
           state.reconcileAccountType = activeType;
         }
 
         const TYPE_META = {
+          cash: { icon: '💵', label: '現金' },
           bank: { icon: '🏦', label: '銀行帳戶' },
-          card: { icon: '💳', label: '信用卡' },
-          cash: { icon: '💵', label: '現金' }
+          card: { icon: '💳', label: '信用卡' }
         };
 
         el.recAcctTypeBtns.forEach((btn) => {
           const t = btn.dataset.recAcctType;
           const active = t === activeType;
           const cnt = byType[t] ? byType[t].length : 0;
+          const showCount = t === 'cash' ? cnt > 1 : cnt > 0;
           btn.classList.toggle('active', active);
           btn.setAttribute('aria-selected', String(active));
-          btn.textContent = `${TYPE_META[t].icon} ${TYPE_META[t].label}${cnt > 0 ? ` (${cnt})` : ''}`;
+          btn.textContent = `${TYPE_META[t].icon} ${TYPE_META[t].label}${showCount ? ` (${cnt})` : ''}`;
         });
 
         const matching = byType[activeType] || [];
@@ -6503,7 +7077,7 @@
           el.recAccountSelect.innerHTML = `<option value="">尚未建立${TYPE_META[activeType].label}</option>`;
           state.reconcileAccountKey = '';
           state.reconcileAccount = '';
-          populateReconcilePaySourceSelect();
+          populateReconcilePaySourceSelect({ preferFirst });
           return;
         }
 
@@ -6522,18 +7096,20 @@
 
         const prevKey = state.reconcileAccountKey;
         const rememberedKey = state.reconcileLastByType[activeType];
-        let pickedAcc = matching.find((a) => a.account_key === prevKey)
-          || matching.find((a) => a.account_key === rememberedKey)
-          || matching[0];
+        let pickedAcc = preferFirst
+          ? matching[0]
+          : (matching.find((a) => a.account_key === prevKey)
+            || matching.find((a) => a.account_key === rememberedKey)
+            || matching[0]);
 
         state.reconcileAccountKey = pickedAcc.account_key;
         state.reconcileAccount = pickedAcc.account_name;
         state.reconcileLastByType[activeType] = pickedAcc.account_key;
         el.recAccountSelect.value = pickedAcc.account_key;
-        populateReconcilePaySourceSelect();
+        populateReconcilePaySourceSelect({ preferFirst });
       }
 
-      function populateReconcilePaySourceSelect() {
+      function populateReconcilePaySourceSelect({ preferFirst = false } = {}) {
         if (!el.recPaySource) return;
         const prevKey = el.recPaySource.value;
         const sources = [...getSortedAccountsByType('bank'), ...getSortedAccountsByType('cash')];
@@ -6544,7 +7120,7 @@
         el.recPaySource.innerHTML = sources.map((a) =>
           `<option value="${escapeHtml(a.account_key)}">${getAccountTypeIcon(a.type)} ${escapeHtml(a.account_name)}（${escapeHtml(formatMoney(a.balance))}）</option>`
         ).join('');
-        if (prevKey && sources.some((a) => a.account_key === prevKey)) {
+        if (!preferFirst && prevKey && sources.some((a) => a.account_key === prevKey)) {
           el.recPaySource.value = prevKey;
         } else {
           el.recPaySource.value = sources[0].account_key;
@@ -6596,15 +7172,35 @@
       }
 
       function ensureReconcileInitialized() {
-        populateReconcileAccountSelect();
-        const acctObj = getSelectedReconcileAccountObj();
-        restoreReconcileActualDraftForKey(state.reconcileAccountKey);
-        if (!state.reconcileStartDate && !state.reconcileEndDate && !state.reconcileCustomRange) {
-          applyDefaultReconcileRangeForAccount(acctObj, { respectCustomForNonCard: false });
+        flushPendingReconcileActualSave();
+        const sortedCards = getSortedAccountsByType('card');
+        const sortedBanks = getSortedAccountsByType('bank');
+        const sortedCashes = getSortedAccountsByType('cash');
+
+        // 每次切換進入「對帳」分頁時，優先進入「信用卡」並自動選中排序後的第一張卡
+        if (sortedCards.length > 0) {
+          state.reconcileAccountType = 'card';
+          state.reconcileAccountKey = sortedCards[0].account_key;
+          state.reconcileAccount = sortedCards[0].account_name;
+        } else if (sortedBanks.length > 0) {
+          state.reconcileAccountType = 'bank';
+          state.reconcileAccountKey = sortedBanks[0].account_key;
+          state.reconcileAccount = sortedBanks[0].account_name;
+        } else if (sortedCashes.length > 0) {
+          state.reconcileAccountType = 'cash';
+          state.reconcileAccountKey = sortedCashes[0].account_key;
+          state.reconcileAccount = sortedCashes[0].account_name;
         } else {
-          el.recStartDate.value = state.reconcileStartDate;
-          el.recEndDate.value = state.reconcileEndDate;
+          state.reconcileAccountType = 'card';
+          state.reconcileAccountKey = '';
+          state.reconcileAccount = '';
         }
+
+        populateReconcileAccountSelect({ preferFirst: true });
+        const acctObj = getSelectedReconcileAccountObj();
+        applyDefaultReconcileRangeForAccount(acctObj, { respectCustomForNonCard: false });
+        state.reconcileCheckedIds.clear();
+        restoreReconcileStateForCurrentPeriod();
         if (el.recPayDate && !el.recPayDate.value) {
           el.recPayDate.value = getTodayDate();
         }
@@ -6739,6 +7335,7 @@
       function shiftReconcileBillingCycle(deltaCycles) {
         const acctObj = getSelectedReconcileAccountObj();
         if (!acctObj || acctObj.type !== 'card') return;
+        flushPendingReconcileActualSave();
         const shifted = shiftBillingCycleRange(state.reconcileStartDate, state.reconcileEndDate, acctObj, deltaCycles);
         if (!shifted || !shifted.start_date || !shifted.end_date) return;
 
@@ -6750,6 +7347,7 @@
         el.recEndDate.value = shifted.end_date;
         state.reconcileCheckedIds.clear();
         hideInlineError(el.recErrorBox);
+        restoreReconcileStateForCurrentPeriod();
         loadReconcileRecords(true);
       }
 
@@ -6903,6 +7501,41 @@
         if (!el.recPayDate.value) {
           el.recPayDate.value = getTodayDate();
         }
+
+        const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
+        const stateKey = makeReconcileStateKey(acctObj.account_key, periodKey);
+        const periodState = getReconcilePeriodState(acctObj.account_key, periodKey);
+        const isPaid = Boolean(periodState && periodState.paid_flag);
+        const isRepayOverride = isPaid && state.reconcilePayOverrideKey === stateKey;
+
+        el.recPayCardBox.classList.toggle('is-paid', isPaid && !isRepayOverride);
+        if (el.recPayPaidBar) {
+          el.recPayPaidBar.classList.toggle('hidden', !isPaid);
+        }
+        if (isPaid && el.recPayPaidInfo) {
+          const paidDateStr = periodState.paid_at ? periodState.paid_at.replace(/-/g, '/') : '';
+          const paidAmtNum = Number(periodState.paid_amount);
+          const paidAmtStr = (periodState.paid_amount !== '' && Number.isFinite(paidAmtNum) && paidAmtNum > 0)
+            ? `（${formatMoney(paidAmtNum)}）`
+            : '';
+          el.recPayPaidInfo.textContent = `✓ 已繳費${paidDateStr ? ` ${paidDateStr}` : ''}${paidAmtStr}`;
+        }
+        if (el.recPayRepayBtn) {
+          el.recPayRepayBtn.textContent = isRepayOverride ? '返回已繳費狀態' : '補繳／重新繳費';
+        }
+
+        if (!state.reconcilePaySubmitting) {
+          if (isPaid && !isRepayOverride) {
+            el.recPaySubmitBtn.disabled = true;
+            el.recPaySubmitBtn.textContent = '✓ 已繳費';
+            el.recPaySubmitBtn.style.background = '#059669';
+          } else {
+            el.recPaySubmitBtn.disabled = false;
+            el.recPaySubmitBtn.textContent = isRepayOverride ? '確認補繳／重新繳費' : '確認繳費';
+            el.recPaySubmitBtn.style.background = 'var(--transfer)';
+          }
+        }
+
         if (!state.reconcilePayManualEdited) {
           const actualRaw = el.recActualAmount.value.trim();
           const actualNum = actualRaw !== '' ? Number(actualRaw) : NaN;
@@ -6989,6 +7622,17 @@
         syncReconcilePayCardBox(acctObj, checkedSum);
       }
 
+      function getRecordSubcategory(r) {
+        if (!r || r.type === 'transfer') return '';
+        const direct = String(r.subcategory || '').trim();
+        if (direct) return direct;
+        if (r.rule_id && Array.isArray(state.recurringRules)) {
+          const rule = state.recurringRules.find((rl) => rl.id === r.rule_id || rl.rule_id === r.rule_id);
+          if (rule && rule.subcategory) return String(rule.subcategory).trim();
+        }
+        return '';
+      }
+
       function renderReconcileItemHtml(r, acctObj) {
         const isDeferredOut = r._recDeferState === 'deferred_out';
         const isDeferredIn = r._recDeferState === 'deferred_in';
@@ -6997,11 +7641,15 @@
         const signed = getReconcileSignedAmount(r, acctObj);
         const isTransfer = r.type === 'transfer';
         const isCardPaymentTransfer = isTransfer && acctObj.type === 'card' && r.transfer_to === acctObj.account_name;
+        const subcat = !isTransfer ? getRecordSubcategory(r) : '';
         const title = isTransfer
           ? (isCardPaymentTransfer
             ? `繳卡費（${r.account} → ${r.transfer_to}）`
             : `轉帳（${r.account} → ${r.transfer_to}）`)
-          : (r.subcategory ? `${r.category} · ${r.subcategory}` : r.category);
+          : r.category;
+        const titleHtml = isTransfer
+          ? `<span style="font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isCardPaymentTransfer ? '💳' : getCategoryIcon(r.category, r.type)} ${escapeHtml(title)}</span>`
+          : `<span style="font-weight:700;font-size:13.5px;color:var(--text);white-space:nowrap;">${getCategoryIcon(r.category, r.type)} ${escapeHtml(title)}</span>${subcat ? `<span class="tx-subcat" style="white-space:nowrap;">· ${escapeHtml(subcat)}</span>` : ''}`;
         const amtColor = acctObj.type === 'card'
           ? (signed >= 0 ? 'var(--expense)' : 'var(--income)')
           : (signed >= 0 ? 'var(--income)' : 'var(--expense)');
@@ -7049,6 +7697,14 @@
           );
         }
         actionBtns.push(`
+          <button type="button" class="rec-edit-btn" data-rec-edit-id="${escapeHtml(r.id)}" aria-label="編輯此筆" title="編輯此筆" ${isDeleting ? 'disabled' : ''}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+            </svg>
+          </button>
+        `);
+        actionBtns.push(`
           <button type="button" class="rec-delete-btn" data-rec-delete-id="${escapeHtml(r.id)}" aria-label="刪除此筆" title="刪除此筆" ${isDeleting ? 'disabled' : ''}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 6h18"/>
@@ -7061,7 +7717,7 @@
 
         const actionsHtml = `
           <div class="rec-item-actions">${actionBtns.join('')}</div>
-          ${isAcctOpen ? buildQuickAccountSelectHtml(r, 'data-rec-acct-select-id') : ''}
+          ${isAcctOpen ? buildQuickAccountSelectHtml(r, 'data-rec-acct-select-id', { includeAllTypes: true }) : ''}
         `;
 
         const rowClasses = [
@@ -7076,14 +7732,12 @@
           <div class="${rowClasses}" data-rec-row-id="${escapeHtml(r.id)}">
             <input type="checkbox" class="rec-checkbox" data-rec-check-id="${escapeHtml(r.id)}" ${checked ? 'checked' : ''} ${isDeferredOut ? 'disabled' : ''} aria-label="勾選對帳項目">
             <div class="rec-item-body" ${isDeferredOut ? '' : `data-rec-toggle-check="${escapeHtml(r.id)}"`}>
-              <div class="rec-item-top">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
-                  <span style="font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                    ${isCardPaymentTransfer ? '💳' : getCategoryIcon(r.category, r.type)} ${escapeHtml(title)}
-                  </span>
+              <div class="rec-item-top" style="align-items:flex-start;">
+                <div style="display:flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0;flex-wrap:wrap;">
+                  ${titleHtml}
                   ${cardTagHtml}
                 </div>
-                <span class="tabular" style="font-weight:800;font-size:14px;color:${amtColor};flex-shrink:0;">
+                <span class="tabular" style="font-weight:800;font-size:14px;color:${amtColor};flex-shrink:0;white-space:nowrap;">
                   ${amountText}
                 </span>
               </div>
@@ -7104,11 +7758,14 @@
       function renderReconcileTab() {
         const { acctObj, rangeRecords, visibleRecords } = getReconcileMatchingRecords();
 
-        // Card billing cycle quick-fill button, prev/next cycle nav & active cycle badge
-        const isCard = Boolean(acctObj && acctObj.type === 'card');
+        // Card billing cycle quick-fill button, bank/cash current-month button, prev/next cycle nav & active cycle badge
+        const activeType = (acctObj && acctObj.type) || state.reconcileAccountType;
+        const isCard = activeType === 'card';
+        const isBankOrCash = activeType === 'bank' || activeType === 'cash';
         const cycle = getAccountBillingCycle(acctObj);
         const hasCycle = Boolean(isCard && cycle && cycle.start_date && cycle.end_date);
         const hasActiveRange = Boolean(state.reconcileStartDate && state.reconcileEndDate);
+        el.recApplyMonthBtn.classList.toggle('hidden', !isBankOrCash);
         el.recApplyCycleBtn.classList.toggle('hidden', !hasCycle);
         el.recCycleBar.classList.toggle('hidden', !isCard);
         el.recCycleNav.classList.toggle('hidden', !(isCard && (hasCycle || hasActiveRange)));
@@ -7313,9 +7970,45 @@
           if (!result || result.ok !== true) {
             throw new Error(`[transfer] ${result && result.error ? result.error : '後端未確認繳費成功'}`);
           }
+
+          const paymentTxId = String(result.id || result.tx_id || result.record_id || '').trim();
+          const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
+          updateLocalReconcilePeriodState(
+            acctObj.account_key,
+            periodKey,
+            {
+              paid_flag: true,
+              paid_at: payDate,
+              paid_amount: amount,
+              payment_tx_id: paymentTxId,
+              paid_from_account: fromAccount,
+              cleared_at: ''
+            },
+            acctObj
+          );
+          state.reconcilePayOverrideKey = '';
           state.reconcilePayManualEdited = false;
           el.recPayAmount.value = '';
-          showToast(`已繳卡費 ${formatMoney(amount)}（${fromAccount} → ${acctObj.account_name}）`, 'success');
+
+          const syncRes = await saveReconcileStateToBackend({
+            accountKey: acctObj.account_key,
+            accountType: acctObj.type,
+            accountName: acctObj.account_name,
+            periodKey,
+            paid_flag: true,
+            paid_at: payDate,
+            paid_amount: amount,
+            payment_tx_id: paymentTxId,
+            paid_from_account: fromAccount,
+            cleared_at: ''
+          });
+
+          showToast(
+            syncRes.ok
+              ? `已繳卡費 ${formatMoney(amount)}（${fromAccount} → ${acctObj.account_name}）並已標記本期已繳費`
+              : `已繳卡費 ${formatMoney(amount)}（本機已標記已繳費；雲端同步需部署最新 Code.gs）`,
+            'success'
+          );
           await fetchMonthRecords(state.currentMonth);
           await loadReconcileRecords(true);
         } catch (err) {
@@ -7325,8 +8018,145 @@
           showToast(msg, 'error');
         } finally {
           state.reconcilePaySubmitting = false;
-          el.recPaySubmitBtn.disabled = false;
-          el.recPaySubmitBtn.textContent = '確認繳費';
+          renderReconcileTab();
+        }
+      }
+
+      function openUnmarkPaidModal() {
+        const { acctObj, accountKey, periodKey, stateKey } = getCurrentReconcileContext();
+        if (!acctObj || acctObj.type !== 'card' || !stateKey) return;
+        const periodState = getReconcilePeriodState(accountKey, periodKey);
+        if (!periodState || !periodState.paid_flag) return;
+
+        const txId = String(periodState.payment_tx_id || '').trim();
+        const linkedRecord = txId ? findRecordAcrossLoadedMonths(txId) : null;
+        const displayDate = (periodState.paid_at || (linkedRecord && linkedRecord.date) || '').replace(/-/g, '/') || '未記錄';
+        const rawAmt = periodState.paid_amount !== '' && periodState.paid_amount !== undefined
+          ? Number(periodState.paid_amount)
+          : (linkedRecord ? Number(linkedRecord.amount) : NaN);
+        const displayAmt = Number.isFinite(rawAmt) && rawAmt > 0 ? formatMoney(rawAmt) : '未記錄';
+        const displayFrom = periodState.paid_from_account || (linkedRecord && linkedRecord.account) || '';
+        const periodDisplay = (state.reconcileStartDate && state.reconcileEndDate)
+          ? `${state.reconcileStartDate}~${state.reconcileEndDate}`
+          : periodKey;
+
+        state.pendingUnmarkPaidCtx = {
+          acctObj,
+          accountKey,
+          periodKey,
+          stateKey,
+          paymentTxId: txId
+        };
+
+        hideInlineError(el.unmarkPaidError);
+        el.unmarkPaidDesc.textContent = txId
+          ? '將同時解除本期「已繳費」狀態，並自動刪除這筆繳費紀錄：'
+          : '將解除本期「已繳費」狀態（此期先前未記錄交易 ID，僅清除標記，不會刪除任何紀錄）：';
+
+        el.unmarkPaidPreview.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text);">
+            <div><strong>日期：</strong>${escapeHtml(displayDate)}</div>
+            <div><strong>金額：</strong><span style="color:var(--expense);font-weight:800;">${escapeHtml(displayAmt)}</span></div>
+            <div><strong>信用卡：</strong>💳 ${escapeHtml(acctObj.account_name)}（${escapeHtml(periodDisplay)}）</div>
+            ${displayFrom ? `<div><strong>扣款來源：</strong>${escapeHtml(displayFrom)}</div>` : ''}
+            ${txId
+              ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">交易 ID：${escapeHtml(txId)}</div>`
+              : `<div style="font-size:11.5px;color:#b45309;margin-top:2px;">⚠️ 無對應交易 ID，僅解除已繳費狀態</div>`}
+          </div>
+        `;
+
+        el.confirmUnmarkPaidBtn.disabled = false;
+        el.confirmUnmarkPaidBtn.textContent = txId ? '確認取消並刪帳' : '確認取消標記';
+        el.unmarkPaidModal.classList.remove('hidden');
+      }
+
+      function closeUnmarkPaidModal() {
+        if (state.reconcileUnmarkingPaid) return;
+        state.pendingUnmarkPaidCtx = null;
+        hideInlineError(el.unmarkPaidError);
+        el.unmarkPaidModal.classList.add('hidden');
+      }
+
+      async function confirmUnmarkReconcilePaid() {
+        const ctx = state.pendingUnmarkPaidCtx;
+        if (!ctx || state.reconcileUnmarkingPaid) return;
+
+        state.reconcileUnmarkingPaid = true;
+        hideInlineError(el.unmarkPaidError);
+        el.confirmUnmarkPaidBtn.disabled = true;
+        el.cancelUnmarkPaidBtn.disabled = true;
+        el.confirmUnmarkPaidBtn.textContent = '處理中...';
+
+        try {
+          const result = await postGasAction({
+            token: state.token,
+            action: 'unmarkReconcilePaid',
+            state_key: ctx.stateKey,
+            account_id: ctx.accountKey,
+            account_type: ctx.acctObj.type,
+            account_name: ctx.acctObj.account_name,
+            period_key: ctx.periodKey,
+            payment_tx_id: ctx.paymentTxId
+          });
+          if (!result || result.ok !== true) {
+            throw new Error(`[unmarkReconcilePaid] ${(result && result.error) || '後端未確認取消標記與刪帳成功'}`);
+          }
+
+          const nowIso = new Date().toISOString();
+          updateLocalReconcilePeriodState(
+            ctx.accountKey,
+            ctx.periodKey,
+            {
+              paid_flag: false,
+              paid_at: '',
+              paid_amount: '',
+              payment_tx_id: '',
+              paid_from_account: '',
+              cleared_at: (result.state && result.state.cleared_at) || nowIso
+            },
+            ctx.acctObj
+          );
+          state.reconcilePayOverrideKey = '';
+
+          // 若有精準刪除的交易 ID，立即自本地快取移除
+          const removedTxId = String(result.deleted_tx_id || ctx.paymentTxId || '').trim();
+          if (removedTxId) {
+            state.records = (state.records || []).filter((r) => r.id !== removedTxId);
+            if (Array.isArray(state.reconcileRecords)) {
+              state.reconcileRecords = state.reconcileRecords.filter((r) => r.id !== removedTxId);
+            }
+            for (const ym of Object.keys(state.drawerMonthCache || {})) {
+              if (Array.isArray(state.drawerMonthCache[ym])) {
+                state.drawerMonthCache[ym] = state.drawerMonthCache[ym].filter((r) => r.id !== removedTxId);
+              }
+            }
+            state.reconcileCheckedIds.delete(removedTxId);
+          }
+
+          state.reconcileUnmarkingPaid = false;
+          closeUnmarkPaidModal();
+
+          if (result.deleted_tx) {
+            showToast('已取消本期已繳費標記，並已刪除該筆繳費紀錄', 'success');
+          } else if (result.already_deleted) {
+            showToast('已取消本期已繳費標記（該筆繳費紀錄先前已不存在）', 'success');
+          } else {
+            showToast('已取消本期已繳費標記', 'success');
+          }
+
+          await fetchMonthRecords(state.currentMonth);
+          await loadReconcileRecords(true);
+        } catch (err) {
+          console.error('GAS POST unmarkReconcilePaid error:', err);
+          const msg = err.message || '[unmarkReconcilePaid] 取消標記與刪帳失敗';
+          showInlineError(el.unmarkPaidError, msg);
+          showToast(msg, 'error');
+        } finally {
+          state.reconcileUnmarkingPaid = false;
+          el.confirmUnmarkPaidBtn.disabled = false;
+          el.cancelUnmarkPaidBtn.disabled = false;
+          el.confirmUnmarkPaidBtn.textContent = ctx.paymentTxId ? '確認取消並刪帳' : '確認取消標記';
+          renderReconcileTab();
         }
       }
 
@@ -7850,6 +8680,7 @@
             }
           }
           state.reconcileCheckedIds.delete(record.id);
+          if (state.quickAcctEditDailyId === record.id) state.quickAcctEditDailyId = '';
           if (state.quickAcctEditTxId === record.id) state.quickAcctEditTxId = '';
           if (state.quickAcctEditRecId === record.id) state.quickAcctEditRecId = '';
 
@@ -7888,7 +8719,10 @@
         const record = findRecordAcrossLoadedMonths(recordId);
         if (!record || record.type === 'transfer') return;
 
-        const targetAcct = findAccountByKey(targetAccountKey);
+        const targetAcct = findAccountByKey(targetAccountKey)
+          || (targetAccountKey === makeAccountKey('cash', '現金')
+            ? { account_key: targetAccountKey, type: 'cash', account_name: '現金' }
+            : null);
         if (!targetAcct) {
           showToast('找不到所選帳戶，請重新整理後再試', 'error');
           return;
@@ -7896,8 +8730,10 @@
 
         const currentKey = resolveRecordAccountKey(record);
         if (targetAcct.account_key === currentKey) {
+          state.quickAcctEditDailyId = '';
           state.quickAcctEditTxId = '';
           state.quickAcctEditRecId = '';
+          renderDailyExpensesCard();
           renderTransactionList();
           renderReconcileTab();
           return;
@@ -7909,16 +8745,20 @@
             `此筆屬於分期群組${instText}，「改帳戶」只會更新這一筆的歸屬帳戶，不會改動原日期、金額、分期資訊與帳單遞延設定。\n\n確定變更為「${targetAcct.account_name}」嗎？`
           );
           if (!ok) {
+            renderDailyExpensesCard();
             renderTransactionList();
             renderReconcileTab();
             return;
           }
         }
 
-        const nextPaymentMethod = targetAcct.type === 'card' ? 'card' : 'cash';
+        const nextPaymentMethod = context === 'reconcile'
+          ? (targetAcct.type === 'card' ? 'card' : (targetAcct.type === 'bank' ? 'transfer' : 'cash'))
+          : (targetAcct.type === 'card' ? 'card' : 'cash');
         state.quickAcctSavingId = record.id;
         hideErrorBanner();
         if (context === 'reconcile') hideInlineError(el.recErrorBox);
+        renderDailyExpensesCard();
         renderTransactionList();
         renderReconcileTab();
 
@@ -7959,8 +8799,15 @@
             patchLocal(cached);
           }
 
+          const activeRecAcct = getSelectedReconcileAccountObj();
+          if (activeRecAcct && targetAcct.account_key !== activeRecAcct.account_key) {
+            state.reconcileCheckedIds.delete(record.id);
+          }
+
+          state.quickAcctEditDailyId = '';
           state.quickAcctEditTxId = '';
           state.quickAcctEditRecId = '';
+          renderReconcileTab();
           showToast(`已將此筆帳戶改為「${targetAcct.account_name}」`, 'success');
 
           const prevDrawerRecordsMonth = state.drawerRecordsMonth;
@@ -7983,6 +8830,7 @@
           showToast(msg, 'error');
         } finally {
           state.quickAcctSavingId = '';
+          renderDailyExpensesCard();
           renderTransactionList();
           renderReconcileTab();
         }
@@ -8003,6 +8851,11 @@
           if (!result || result.ok !== true) {
             throw new Error(`[${actionName}] ${result && result.error ? result.error : '後端未確認寫入成功'}`);
           }
+
+          const shouldReopenReconcile = isUpdating && Boolean(state.editReturnToReconcile);
+          const shouldRefreshReconcile = shouldReopenReconcile
+            || state.activeDrawerTab === 'reconcile'
+            || Array.isArray(state.reconcileRecords);
 
           if (isUpdating) {
             resetFormToAddMode(true);
@@ -8035,6 +8888,12 @@
           }
           updateDateAndMonthUI();
           await fetchMonthRecords(state.currentMonth);
+          if (shouldRefreshReconcile) {
+            await loadReconcileRecords(true);
+          }
+          if (shouldReopenReconcile) {
+            openDrawer();
+          }
         } catch (err) {
           console.error(`GAS POST ${actionName} error:`, err);
           const msg = err.message || `[${actionName}] 操作失敗，請稍後再試`;
@@ -8093,6 +8952,17 @@
       }
 
       function handleTxContainerClick(e) {
+        const dailyAcctToggleBtn = e.target.closest('[data-daily-acct-toggle-id]');
+        if (dailyAcctToggleBtn) {
+          const id = dailyAcctToggleBtn.dataset.dailyAcctToggleId;
+          state.quickAcctEditDailyId = state.quickAcctEditDailyId === id ? '' : id;
+          renderDailyExpensesCard();
+          if (state.quickAcctEditDailyId) {
+            const sel = el.dailyExpenseContainer.querySelector(`[data-daily-acct-select-id="${CSS.escape(id)}"]`);
+            if (sel) sel.focus();
+          }
+          return;
+        }
         const acctToggleBtn = e.target.closest('[data-tx-acct-toggle-id]');
         if (acctToggleBtn) {
           const id = acctToggleBtn.dataset.txAcctToggleId;
@@ -8106,8 +8976,13 @@
         }
         const cancelAcctBtn = e.target.closest('[data-quick-acct-cancel]');
         if (cancelAcctBtn) {
-          state.quickAcctEditTxId = '';
-          renderTransactionList();
+          if (e.currentTarget === el.dailyExpenseContainer) {
+            state.quickAcctEditDailyId = '';
+            renderDailyExpensesCard();
+          } else {
+            state.quickAcctEditTxId = '';
+            renderTransactionList();
+          }
           return;
         }
         if (e.target.closest('[data-quick-acct-box]')) return;
@@ -8142,6 +9017,7 @@
         document.addEventListener('keydown', (e) => {
           if (e.key !== 'Escape') return;
           if (!el.instRedistModal.classList.contains('hidden')) closeInstRedistModal();
+          else if (!el.unmarkPaidModal.classList.contains('hidden')) closeUnmarkPaidModal();
           else if (!el.ruleModal.classList.contains('hidden')) closeRuleModal();
           else if (!el.accountModal.classList.contains('hidden')) closeAccountModal();
           else if (!el.settingsModal.classList.contains('hidden')) closeSettingsModal();
@@ -8423,22 +9299,21 @@
           btn.addEventListener('click', () => {
             const nextType = btn.dataset.recAcctType;
             if (!nextType || nextType === state.reconcileAccountType) return;
-            saveReconcileActualDraftForKey(state.reconcileAccountKey, el.recActualAmount.value);
+            flushPendingReconcileActualSave();
             state.reconcileAccountType = nextType;
             state.reconcileCheckedIds.clear();
             hideInlineError(el.recErrorBox);
             hideInlineError(el.recPayErrorBox);
             populateReconcileAccountSelect();
-            restoreReconcileActualDraftForKey(state.reconcileAccountKey);
             const acctObj = getSelectedReconcileAccountObj();
             applyDefaultReconcileRangeForAccount(acctObj, { respectCustomForNonCard: true });
+            restoreReconcileStateForCurrentPeriod();
             loadReconcileRecords();
           });
         });
 
         el.recAccountSelect.addEventListener('change', () => {
-          const prevKey = state.reconcileAccountKey;
-          saveReconcileActualDraftForKey(prevKey, el.recActualAmount.value);
+          flushPendingReconcileActualSave();
           const pickedKey = el.recAccountSelect.value;
           state.reconcileAccountKey = pickedKey;
           const acctObj = getSelectedReconcileAccountObj();
@@ -8450,17 +9325,33 @@
             state.reconcileAccount = '';
           }
           state.reconcileCheckedIds.clear();
-          restoreReconcileActualDraftForKey(state.reconcileAccountKey);
           hideInlineError(el.recErrorBox);
           hideInlineError(el.recPayErrorBox);
           applyDefaultReconcileRangeForAccount(acctObj, { respectCustomForNonCard: true });
+          restoreReconcileStateForCurrentPeriod();
           loadReconcileRecords();
+        });
+
+        el.recApplyMonthBtn.addEventListener('click', () => {
+          flushPendingReconcileActualSave();
+          const targetYm = state.currentMonth || getTodayMonth();
+          const bounds = getMonthBounds(targetYm);
+          state.reconcileStartDate = bounds.start;
+          state.reconcileEndDate = bounds.end;
+          state.reconcilePeriodLabel = formatCycleRangeLabel(bounds.start, bounds.end);
+          state.reconcileCustomRange = false;
+          el.recStartDate.value = bounds.start;
+          el.recEndDate.value = bounds.end;
+          state.reconcileCheckedIds.clear();
+          restoreReconcileStateForCurrentPeriod();
+          loadReconcileRecords(true);
         });
 
         el.recApplyCycleBtn.addEventListener('click', () => {
           const acctObj = getSelectedReconcileAccountObj();
           const cycle = getAccountBillingCycle(acctObj);
           if (!cycle || !cycle.start_date || !cycle.end_date) return;
+          flushPendingReconcileActualSave();
           state.reconcileStartDate = cycle.start_date;
           state.reconcileEndDate = cycle.end_date;
           state.reconcilePeriodLabel = formatCycleRangeLabel(cycle.start_date, cycle.end_date);
@@ -8468,6 +9359,7 @@
           el.recStartDate.value = cycle.start_date;
           el.recEndDate.value = cycle.end_date;
           state.reconcileCheckedIds.clear();
+          restoreReconcileStateForCurrentPeriod();
           loadReconcileRecords(true);
         });
 
@@ -8475,6 +9367,7 @@
         el.recNextCycleBtn.addEventListener('click', () => shiftReconcileBillingCycle(1));
 
         el.recAllRangeBtn.addEventListener('click', () => {
+          flushPendingReconcileActualSave();
           state.reconcileStartDate = '';
           state.reconcileEndDate = '';
           state.reconcilePeriodLabel = state.currentMonth;
@@ -8482,6 +9375,7 @@
           el.recStartDate.value = '';
           el.recEndDate.value = '';
           state.reconcileCheckedIds.clear();
+          restoreReconcileStateForCurrentPeriod();
           loadReconcileRecords();
         });
 
@@ -8489,6 +9383,7 @@
         el.recEndDate.addEventListener('click', () => openNativeDatePicker(el.recEndDate));
 
         const handleRecRangeChange = () => {
+          flushPendingReconcileActualSave();
           state.reconcileStartDate = el.recStartDate.value;
           state.reconcileEndDate = el.recEndDate.value;
           state.reconcileCustomRange = true;
@@ -8496,6 +9391,7 @@
             ? `${state.reconcileStartDate}~${state.reconcileEndDate}`
             : state.currentMonth;
           state.reconcileCheckedIds.clear();
+          restoreReconcileStateForCurrentPeriod();
           loadReconcileRecords();
         };
         el.recStartDate.addEventListener('change', handleRecRangeChange);
@@ -8510,9 +9406,15 @@
         });
 
         el.recActualAmount.addEventListener('input', () => {
-          saveReconcileActualDraftForKey(state.reconcileAccountKey, el.recActualAmount.value);
+          scheduleSaveReconcileActual(el.recActualAmount.value, { immediate: false });
           const { acctObj, rangeRecords, visibleRecords } = getReconcileMatchingRecords();
           updateReconcileSummaryAndDiff(acctObj, rangeRecords, visibleRecords);
+        });
+
+        el.recActualAmount.addEventListener('blur', () => {
+          if (state.reconcilePendingActualPayload) {
+            flushPendingReconcileActualSave();
+          }
         });
 
         el.recPayDate.addEventListener('click', () => openNativeDatePicker(el.recPayDate));
@@ -8521,6 +9423,16 @@
           hideInlineError(el.recPayErrorBox);
         });
         el.recPaySubmitBtn.addEventListener('click', executeReconcilePayCard);
+        el.recPayRepayBtn.addEventListener('click', () => {
+          const { stateKey } = getCurrentReconcileContext();
+          if (!stateKey) return;
+          state.reconcilePayOverrideKey = state.reconcilePayOverrideKey === stateKey ? '' : stateKey;
+          renderReconcileTab();
+          if (state.reconcilePayOverrideKey && el.recPayAmount) {
+            el.recPayAmount.focus();
+          }
+        });
+        el.recPayUnmarkBtn.addEventListener('click', openUnmarkPaidModal);
 
         el.recSortBtn.addEventListener('click', () => {
           state.reconcileSortDir = state.reconcileSortDir === 'desc' ? 'asc' : 'desc';
@@ -8541,6 +9453,13 @@
         });
 
         el.recListContainer.addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-rec-edit-id]');
+          if (editBtn) {
+            e.stopPropagation();
+            const record = findRecordAcrossLoadedMonths(editBtn.dataset.recEditId);
+            if (record) startEditRecord(record, { returnToReconcile: true });
+            return;
+          }
           const deleteBtn = e.target.closest('[data-rec-delete-id]');
           if (deleteBtn) {
             e.stopPropagation();
@@ -8932,9 +9851,9 @@
         });
 
         // Month & Day Navigation
-        el.prevMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, -1)));
-        el.nextMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, 1)));
-        el.monthPicker.addEventListener('change', () => { if (el.monthPicker.value) selectViewingMonth(el.monthPicker.value); });
+        if (el.prevMonthBtn) el.prevMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, -1)));
+        if (el.nextMonthBtn) el.nextMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, 1)));
+        if (el.monthPicker) el.monthPicker.addEventListener('change', () => { if (el.monthPicker.value) selectViewingMonth(el.monthPicker.value); });
 
         el.prevDayBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, -1)));
         el.nextDayBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, 1)));
@@ -9111,6 +10030,7 @@
               bank_name: bankName,
               credit_limit: creditLimit,
               statement_day: statementDay,
+              payment_day: paymentDueDay,
               payment_due_day: paymentDueDay
             });
             if (!result || result.ok !== true) {
@@ -9423,6 +10343,12 @@
 
         // Edit / Delete in BOTH Home Daily Expenses & Drawer Full List
         el.dailyExpenseContainer.addEventListener('click', handleTxContainerClick);
+        el.dailyExpenseContainer.addEventListener('change', (e) => {
+          const sel = e.target.closest('[data-daily-acct-select-id]');
+          if (sel) {
+            executeQuickChangeAccount(sel.dataset.dailyAcctSelectId, sel.value, 'daily');
+          }
+        });
         el.txListContainer.addEventListener('click', handleTxContainerClick);
 
         // Delete Modal
@@ -9432,6 +10358,11 @@
         el.confirmDeleteBtn.addEventListener('click', () => executeDelete(false));
         el.confirmDeleteOneBtn.addEventListener('click', () => executeDelete(false));
         el.confirmDeleteGroupBtn.addEventListener('click', () => executeDelete(true));
+
+        // Unmark Paid & Precise Delete Modal
+        el.cancelUnmarkPaidBtn.addEventListener('click', closeUnmarkPaidModal);
+        el.unmarkPaidModal.addEventListener('click', (e) => { if (e.target === el.unmarkPaidModal) closeUnmarkPaidModal(); });
+        el.confirmUnmarkPaidBtn.addEventListener('click', confirmUnmarkReconcilePaid);
       }
 
       // Register Service Worker

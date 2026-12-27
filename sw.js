@@ -1,11 +1,12 @@
-const CACHE_NAME = 'expense-pwa-v19';
+const CACHE_NAME = 'expense-pwa-v21';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png'
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {

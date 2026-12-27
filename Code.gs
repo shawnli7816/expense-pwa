@@ -2,16 +2,24 @@
  * 輕記帳 Expense PWA — Google Apps Script 後端 (Code.gs)
  *
  * 試算表結構（首次執行會自動建立或補齊缺少的欄位標題，不影響既有資料）：
- * 1. Records (13 欄)：
+ * 1. Records (16 欄，既有前 13 欄維持不變，後方補齊選用欄)：
  *    id, date, type, category, amount, note, created_at,
  *    payment_method, account, installment_group_id, installment_info,
- *    tx_kind, transfer_to
- * 2. Accounts (5 欄)：
+ *    tx_kind, transfer_to, subcategory, rule_id, first_installment_date
+ * 2. Accounts (7 欄)：
  *    account_name, type (bank / cash / card), initial_balance,
- *    bank_name, credit_limit
+ *    bank_name, credit_limit, statement_day, payment_day
+ * 3. ReconcileState (13 欄，首次執行自動建立)：
+ *    state_key, account_id, account_type, account_name, period_key,
+ *    actual_amount, paid_flag, paid_at, paid_amount, payment_tx_id,
+ *    paid_from_account, cleared_at, updated_at
+ * 4. RecurringRules (16 欄，首次執行自動建立)：
+ *    rule_id, enabled, frequency, interval, first_run_date, next_date,
+ *    type, category, subcategory, amount, payment_method, account,
+ *    installments, note, created_at, updated_at
  *
  * 使用方式：
- * 1. 修改下方 API_TOKEN（或在「專案設定 → 指令碼屬性」新增 API_TOKEN）。
+ * 1. 修改下方 API_TOKEN（或在「專案設定 → 指令碼屬性」新增 SECRET_TOKEN 或 API_TOKEN）。
  * 2. 若為獨立指令碼（非從試算表內建立），請填入 SPREADSHEET_ID。
  * 3. 點選「部署 → 管理部署作業 → 編輯 → 版本選建立新版本 → 部署」。
  */
@@ -20,6 +28,8 @@ const API_TOKEN = 'CHANGE_ME_TO_YOUR_TOKEN';
 const SPREADSHEET_ID = ''; // 綁定試算表可留空；獨立指令碼請填試算表 ID
 const RECORDS_SHEET_NAME = 'Records';
 const ACCOUNTS_SHEET_NAME = 'Accounts';
+const RECONCILE_STATE_SHEET_NAME = 'ReconcileState';
+const RECURRING_RULES_SHEET_NAME = 'RecurringRules';
 
 const RECORD_HEADERS = [
   'id',
@@ -34,7 +44,10 @@ const RECORD_HEADERS = [
   'installment_group_id',
   'installment_info',
   'tx_kind',
-  'transfer_to'
+  'transfer_to',
+  'subcategory',
+  'rule_id',
+  'first_installment_date'
 ];
 
 const ACCOUNT_HEADERS = [
@@ -42,11 +55,68 @@ const ACCOUNT_HEADERS = [
   'type',
   'initial_balance',
   'bank_name',
-  'credit_limit'
+  'credit_limit',
+  'statement_day',
+  'payment_day'
 ];
 
+const RECONCILE_STATE_HEADERS = [
+  'state_key',
+  'account_id',
+  'account_type',
+  'account_name',
+  'period_key',
+  'actual_amount',
+  'paid_flag',
+  'paid_at',
+  'paid_amount',
+  'payment_tx_id',
+  'paid_from_account',
+  'cleared_at',
+  'updated_at'
+];
+
+const RECURRING_RULE_HEADERS = [
+  'rule_id',
+  'enabled',
+  'frequency',
+  'interval',
+  'first_run_date',
+  'next_date',
+  'type',
+  'category',
+  'subcategory',
+  'amount',
+  'payment_method',
+  'account',
+  'installments',
+  'note',
+  'created_at',
+  'updated_at'
+];
+
+const RECURRING_RULE_HEADER_ALIASES = {
+  rule_id: ['rule_id', 'id'],
+  enabled: ['enabled', 'active', 'is_active'],
+  frequency: ['frequency', 'freq'],
+  interval: ['interval'],
+  first_run_date: ['first_run_date', 'start_date', 'first_date'],
+  next_date: ['next_date', 'next_run_date'],
+  type: ['type'],
+  category: ['category'],
+  subcategory: ['subcategory', 'sub_category'],
+  amount: ['amount'],
+  payment_method: ['payment_method'],
+  account: ['account'],
+  installments: ['installments', 'installment_count'],
+  note: ['note'],
+  created_at: ['created_at'],
+  updated_at: ['updated_at']
+};
+
 function getExpectedToken_() {
-  const propToken = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+  const props = PropertiesService.getScriptProperties();
+  const propToken = props.getProperty('SECRET_TOKEN') || props.getProperty('API_TOKEN');
   return (propToken && propToken.trim()) ? propToken.trim() : API_TOKEN;
 }
 
@@ -71,23 +141,39 @@ function getSpreadsheet_() {
   return ss;
 }
 
-function ensureSheetHeaders_(sheet, expectedHeaders) {
+function ensureSheetHeaders_(sheet, expectedHeaders, aliasMap) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, expectedHeaders.length).setValues([expectedHeaders]);
     return;
   }
-  const existing = sheet.getRange(1, 1, 1, expectedHeaders.length).getValues()[0];
-  let changed = false;
-  const merged = expectedHeaders.map(function (h, idx) {
-    const cur = existing[idx];
-    if (cur !== undefined && String(cur).trim() !== '') {
-      return cur;
-    }
-    changed = true;
-    return h;
+  const readWidth = Math.max(sheet.getLastColumn(), expectedHeaders.length);
+  const existing = sheet.getRange(1, 1, 1, readWidth).getValues()[0];
+  const merged = existing.slice();
+  const normalizedSet = {};
+  merged.forEach(function (cell) {
+    const key = String(cell || '').trim().toLowerCase();
+    if (key) normalizedSet[key] = true;
   });
+
+  let changed = false;
+  expectedHeaders.forEach(function (h, idx) {
+    const candidates = (aliasMap && aliasMap[h]) ? aliasMap[h] : [h];
+    const alreadyExists = candidates.some(function (cand) {
+      return Boolean(normalizedSet[String(cand).toLowerCase()]);
+    });
+    if (alreadyExists) return;
+
+    if (idx < merged.length && String(merged[idx] || '').trim() === '') {
+      merged[idx] = h;
+    } else {
+      merged.push(h);
+    }
+    normalizedSet[h.toLowerCase()] = true;
+    changed = true;
+  });
+
   if (changed) {
-    sheet.getRange(1, 1, 1, expectedHeaders.length).setValues([merged]);
+    sheet.getRange(1, 1, 1, merged.length).setValues([merged]);
   }
 }
 
@@ -104,18 +190,103 @@ function ensureSheets_() {
   if (!accountsSheet) {
     accountsSheet = ss.insertSheet(ACCOUNTS_SHEET_NAME);
   }
-  ensureSheetHeaders_(accountsSheet, ACCOUNT_HEADERS);
+  ensureSheetHeaders_(accountsSheet, ACCOUNT_HEADERS, {
+    payment_day: ['payment_day', 'payment_due_day']
+  });
 
-  return { recordsSheet: recordsSheet, accountsSheet: accountsSheet };
+  let reconcileStateSheet = ss.getSheetByName(RECONCILE_STATE_SHEET_NAME);
+  if (!reconcileStateSheet) {
+    reconcileStateSheet = ss.insertSheet(RECONCILE_STATE_SHEET_NAME);
+  }
+  ensureSheetHeaders_(reconcileStateSheet, RECONCILE_STATE_HEADERS);
+
+  let recurringRulesSheet = ss.getSheetByName(RECURRING_RULES_SHEET_NAME);
+  if (!recurringRulesSheet) {
+    recurringRulesSheet = ss.insertSheet(RECURRING_RULES_SHEET_NAME);
+  }
+  ensureSheetHeaders_(recurringRulesSheet, RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+
+  return {
+    recordsSheet: recordsSheet,
+    accountsSheet: accountsSheet,
+    reconcileStateSheet: reconcileStateSheet,
+    recurringRulesSheet: recurringRulesSheet
+  };
 }
 
-function getHeaderMap_(headerRow, defaultHeaders) {
+function parseBoolCell_(val) {
+  if (val === true) return true;
+  if (val === false || val === null || val === undefined) return false;
+  const s = String(val).trim().toLowerCase();
+  return s === 'true' || s === '1' || s === 'yes' || s === 'y';
+}
+
+function readReconcileStates_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getDataRange().getValues();
+  const map = getHeaderMap_(values[0] || [], RECONCILE_STATE_HEADERS);
+  const result = [];
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const accountId = String(row[map.account_id] || '').trim();
+    const periodKey = String(row[map.period_key] || '').trim();
+    const stateKey = String(row[map.state_key] || '').trim() ||
+      (accountId && periodKey ? (accountId + '::' + periodKey) : '');
+    if (!stateKey) continue;
+
+    const rawActual = row[map.actual_amount];
+    const actualAmount = (rawActual === '' || rawActual === null || rawActual === undefined)
+      ? ''
+      : String(rawActual).trim();
+
+    const rawPaidAmt = row[map.paid_amount];
+    const paidAmount = (rawPaidAmt === '' || rawPaidAmt === null || rawPaidAmt === undefined || isNaN(Number(rawPaidAmt)))
+      ? ''
+      : round2_(Number(rawPaidAmt));
+
+    const clearedAt = row[map.cleared_at] instanceof Date
+      ? row[map.cleared_at].toISOString()
+      : String(row[map.cleared_at] || '').trim();
+
+    const updatedAt = row[map.updated_at] instanceof Date
+      ? row[map.updated_at].toISOString()
+      : String(row[map.updated_at] || '').trim();
+
+    result.push({
+      state_key: stateKey,
+      account_id: accountId,
+      account_type: String(row[map.account_type] || '').trim(),
+      account_name: String(row[map.account_name] || '').trim(),
+      period_key: periodKey,
+      actual_amount: actualAmount,
+      paid_flag: parseBoolCell_(row[map.paid_flag]),
+      paid_at: formatDateCell_(row[map.paid_at]),
+      paid_amount: paidAmount,
+      payment_tx_id: String(row[map.payment_tx_id] || '').trim(),
+      paid_from_account: String(row[map.paid_from_account] || '').trim(),
+      cleared_at: clearedAt,
+      updated_at: updatedAt
+    });
+  }
+  return result;
+}
+
+function getHeaderMap_(headerRow, defaultHeaders, aliasMap) {
   const map = {};
-  const normalized = headerRow.map(function (h) {
+  const normalized = (headerRow || []).map(function (h) {
     return String(h || '').trim().toLowerCase();
   });
   defaultHeaders.forEach(function (name, idx) {
-    const found = normalized.indexOf(name);
+    const candidates = (aliasMap && aliasMap[name]) ? aliasMap[name] : [name];
+    let found = -1;
+    for (let c = 0; c < candidates.length; c++) {
+      const pos = normalized.indexOf(String(candidates[c]).toLowerCase());
+      if (pos !== -1) {
+        found = pos;
+        break;
+      }
+    }
     map[name] = found !== -1 ? found : idx;
   });
   return map;
@@ -184,6 +355,24 @@ function round2_(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
 }
 
+function normalizeDayOfMonth_(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  const n = Math.floor(Number(val));
+  if (!isFinite(n) || n < 1 || n > 31) return '';
+  return n;
+}
+
+function resolveAccountPaymentDayCol_(headerRow, accMap) {
+  const normalized = (headerRow || []).map(function (h) {
+    return String(h || '').trim().toLowerCase();
+  });
+  const idxPaymentDay = normalized.indexOf('payment_day');
+  if (idxPaymentDay !== -1) return idxPaymentDay;
+  const idxPaymentDueDay = normalized.indexOf('payment_due_day');
+  if (idxPaymentDueDay !== -1) return idxPaymentDueDay;
+  return accMap.payment_day;
+}
+
 /**
  * 安全加月數並處理月底日期溢位
  * 例：2026-01-31 + 1 個月 => 2026-02-28；+ 2 個月 => 2026-03-31
@@ -207,6 +396,289 @@ function addMonthsSafe_(dateStr, monthsToAdd) {
   );
 }
 
+function normalizeFrequency_(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (s === 'daily' || s === 'day' || s === '每日') return 'daily';
+  if (s === 'weekly' || s === 'week' || s === '每週' || s === '每周') return 'weekly';
+  if (s === 'yearly' || s === 'year' || s === '每年') return 'yearly';
+  return 'monthly';
+}
+
+function addDaysSafe_(dateStr, daysToAdd) {
+  const parts = String(dateStr).split('-').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (Number(daysToAdd) || 0)));
+  return (
+    d.getUTCFullYear() + '-' +
+    String(d.getUTCMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getUTCDate()).padStart(2, '0')
+  );
+}
+
+function advanceRecurringDate_(dateStr, frequency, interval) {
+  const step = Math.max(Math.floor(Number(interval) || 1), 1);
+  const freq = normalizeFrequency_(frequency);
+  if (freq === 'daily') return addDaysSafe_(dateStr, step);
+  if (freq === 'weekly') return addDaysSafe_(dateStr, step * 7);
+  if (freq === 'yearly') return addMonthsSafe_(dateStr, step * 12);
+  return addMonthsSafe_(dateStr, step);
+}
+
+function normalizeRuleInstallments_(frequency, type, paymentMethod, rawInstallments) {
+  const n = Math.max(Math.floor(Number(rawInstallments) || 1), 1);
+  if (frequency === 'yearly' && type === 'expense' && paymentMethod === 'card' && n > 1) {
+    return Math.min(n, 60);
+  }
+  return 1;
+}
+
+function readRecurringRules_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getDataRange().getValues();
+  const map = getHeaderMap_(values[0] || [], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+  const result = [];
+
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const ruleId = String(row[map.rule_id] || '').trim();
+    if (!ruleId) continue;
+
+    const rawEnabled = row[map.enabled];
+    const enabled = (rawEnabled === '' || rawEnabled === null || rawEnabled === undefined)
+      ? true
+      : parseBoolCell_(rawEnabled);
+    const frequency = normalizeFrequency_(row[map.frequency]);
+    const interval = Math.max(Math.floor(Number(row[map.interval]) || 1), 1);
+    const firstRunDate = formatDateCell_(row[map.first_run_date]);
+    const nextDate = formatDateCell_(row[map.next_date]) || firstRunDate;
+    const type = normalizeRecordType_(row[map.type], 'normal') === 'income' ? 'income' : 'expense';
+    const category = String(row[map.category] || '其他').trim() || '其他';
+    const subcategory = String(row[map.subcategory] || '').trim();
+    const amount = Math.abs(Number(row[map.amount]) || 0);
+    const paymentMethod = isCardPaymentMethod_(row[map.payment_method]) ? 'card' : 'cash';
+    const account = String(row[map.account] || '').trim();
+    const installments = normalizeRuleInstallments_(frequency, type, paymentMethod, row[map.installments]);
+    const note = String(row[map.note] || '').trim();
+    const createdAt = row[map.created_at] instanceof Date
+      ? row[map.created_at].toISOString()
+      : String(row[map.created_at] || '').trim();
+    const updatedAt = row[map.updated_at] instanceof Date
+      ? row[map.updated_at].toISOString()
+      : String(row[map.updated_at] || '').trim();
+
+    result.push({
+      id: ruleId,
+      rule_id: ruleId,
+      enabled: enabled,
+      active: enabled,
+      frequency: frequency,
+      interval: interval,
+      first_run_date: firstRunDate,
+      next_date: nextDate,
+      next_run_date: nextDate,
+      type: type,
+      category: category,
+      subcategory: subcategory,
+      amount: amount,
+      payment_method: paymentMethod,
+      account: account,
+      installments: installments,
+      note: note,
+      created_at: createdAt,
+      updated_at: updatedAt
+    });
+  }
+  return result;
+}
+
+function writeRecurringOccurrenceToRecords_(recordsSheet, rule, runDate) {
+  const nowIso = new Date().toISOString();
+  const headerWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
+  const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
+  const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
+  const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
+
+  const installments = normalizeRuleInstallments_(
+    rule.frequency,
+    rule.type,
+    rule.payment_method,
+    rule.installments
+  );
+  const rowsToWrite = [];
+  const createdIds = [];
+  let groupId = '';
+
+  if (installments > 1) {
+    groupId = 'inst_' + Utilities.getUuid().slice(0, 8);
+    const baseAmount = Math.floor(rule.amount / installments);
+    const remainder = round2_(rule.amount - baseAmount * installments);
+
+    for (let i = 0; i < installments; i++) {
+      const recId = Utilities.getUuid();
+      const instDate = addMonthsSafe_(runDate, i);
+      const instAmount = (i === 0) ? round2_(baseAmount + remainder) : baseAmount;
+      const instInfo = (i + 1) + '/' + installments;
+
+      const row = new Array(rowWidth).fill('');
+      row[recMap.id] = recId;
+      row[recMap.date] = instDate;
+      row[recMap.type] = rule.type;
+      row[recMap.category] = rule.category;
+      row[recMap.amount] = instAmount;
+      row[recMap.note] = rule.note || '';
+      row[recMap.created_at] = nowIso;
+      row[recMap.payment_method] = 'card';
+      row[recMap.account] = rule.account || '';
+      row[recMap.installment_group_id] = groupId;
+      row[recMap.installment_info] = instInfo;
+      row[recMap.tx_kind] = 'installment';
+      row[recMap.transfer_to] = '';
+      row[recMap.subcategory] = rule.subcategory || '';
+      row[recMap.rule_id] = rule.rule_id || '';
+      row[recMap.first_installment_date] = runDate;
+
+      rowsToWrite.push(row);
+      createdIds.push(recId);
+    }
+  } else {
+    const recId = Utilities.getUuid();
+    const row = new Array(rowWidth).fill('');
+    row[recMap.id] = recId;
+    row[recMap.date] = runDate;
+    row[recMap.type] = rule.type;
+    row[recMap.category] = rule.category;
+    row[recMap.amount] = rule.amount;
+    row[recMap.note] = rule.note || '';
+    row[recMap.created_at] = nowIso;
+    row[recMap.payment_method] = rule.payment_method;
+    row[recMap.account] = rule.account || '';
+    row[recMap.installment_group_id] = '';
+    row[recMap.installment_info] = '';
+    row[recMap.tx_kind] = 'recurring';
+    row[recMap.transfer_to] = '';
+    row[recMap.subcategory] = rule.subcategory || '';
+    row[recMap.rule_id] = rule.rule_id || '';
+    row[recMap.first_installment_date] = '';
+
+    rowsToWrite.push(row);
+    createdIds.push(recId);
+  }
+
+  const startRow = recordsSheet.getLastRow() + 1;
+  recordsSheet.getRange(startRow, recMap.date + 1, rowsToWrite.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, recMap.installment_info + 1, rowsToWrite.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, recMap.first_installment_date + 1, rowsToWrite.length, 1).setNumberFormat('@');
+  recordsSheet.getRange(startRow, 1, rowsToWrite.length, rowWidth).setValues(rowsToWrite);
+
+  return {
+    count: rowsToWrite.length,
+    ids: createdIds,
+    installment_group_id: groupId
+  };
+}
+
+function processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr) {
+  if (!recurringRulesSheet || recurringRulesSheet.getLastRow() < 2) {
+    return { rules: [], autoGenerated: 0 };
+  }
+
+  // 快速檢查是否有任何到期規則；無到期規則時免搶鎖直接回傳
+  const initialRules = readRecurringRules_(recurringRulesSheet);
+  const hasDue = initialRules.some(function (r) {
+    return r.enabled && r.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.next_date) && r.next_date <= todayStr;
+  });
+  if (!hasDue) {
+    return { rules: initialRules, autoGenerated: 0 };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const values = recurringRulesSheet.getDataRange().getValues();
+    if (values.length < 2) {
+      return { rules: [], autoGenerated: 0 };
+    }
+    const map = getHeaderMap_(values[0] || [], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+    const nowIso = new Date().toISOString();
+    let autoGenerated = 0;
+    let mutated = false;
+    const MAX_AUTO_RUNS_PER_RULE = 36;
+
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      const ruleId = String(row[map.rule_id] || '').trim();
+      if (!ruleId) continue;
+
+      const rawEnabled = row[map.enabled];
+      const enabled = (rawEnabled === '' || rawEnabled === null || rawEnabled === undefined)
+        ? true
+        : parseBoolCell_(rawEnabled);
+      if (!enabled) continue;
+
+      const frequency = normalizeFrequency_(row[map.frequency]);
+      const interval = Math.max(Math.floor(Number(row[map.interval]) || 1), 1);
+      const firstRunDate = formatDateCell_(row[map.first_run_date]);
+      let curNextDate = formatDateCell_(row[map.next_date]) || firstRunDate;
+      const type = normalizeRecordType_(row[map.type], 'normal') === 'income' ? 'income' : 'expense';
+      const category = String(row[map.category] || '其他').trim() || '其他';
+      const subcategory = String(row[map.subcategory] || '').trim();
+      const amount = Math.abs(Number(row[map.amount]) || 0);
+      const paymentMethod = isCardPaymentMethod_(row[map.payment_method]) ? 'card' : 'cash';
+      const account = String(row[map.account] || '').trim();
+      const installments = normalizeRuleInstallments_(frequency, type, paymentMethod, row[map.installments]);
+      const note = String(row[map.note] || '').trim();
+
+      if (!amount || !/^\d{4}-\d{2}-\d{2}$/.test(curNextDate) || curNextDate > todayStr) {
+        continue;
+      }
+
+      const ruleObj = {
+        rule_id: ruleId,
+        frequency: frequency,
+        interval: interval,
+        type: type,
+        category: category,
+        subcategory: subcategory,
+        amount: amount,
+        payment_method: paymentMethod,
+        account: account,
+        installments: installments,
+        note: note
+      };
+
+      let runs = 0;
+      while (curNextDate && curNextDate <= todayStr && runs < MAX_AUTO_RUNS_PER_RULE) {
+        const res = writeRecurringOccurrenceToRecords_(recordsSheet, ruleObj, curNextDate);
+        autoGenerated += res.count;
+        const nextCandidate = advanceRecurringDate_(curNextDate, frequency, interval);
+        if (!nextCandidate || nextCandidate <= curNextDate) break;
+        curNextDate = nextCandidate;
+        runs++;
+      }
+
+      if (runs > 0) {
+        const rowNum = i + 1;
+        recurringRulesSheet.getRange(rowNum, map.next_date + 1).setNumberFormat('@').setValue(curNextDate);
+        if (!firstRunDate) {
+          recurringRulesSheet.getRange(rowNum, map.first_run_date + 1).setNumberFormat('@').setValue(formatDateCell_(row[map.next_date]));
+        }
+        recurringRulesSheet.getRange(rowNum, map.updated_at + 1).setValue(nowIso);
+        mutated = true;
+      }
+    }
+
+    if (mutated) {
+      SpreadsheetApp.flush();
+    }
+
+    return {
+      rules: readRecurringRules_(recurringRulesSheet),
+      autoGenerated: autoGenerated
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /**
  * GET: ?token=...&month=YYYY-MM
  * 回傳：
@@ -214,6 +686,9 @@ function addMonthsSafe_(dateStr, monthsToAdd) {
  * - accounts: 各帳戶即時餘額（initial_balance + 收入 - 支出 + 轉入 - 轉出）與銀行額度設定
  * - credit_banks: 依 bank_name 分組的信用卡共用額度總覽（共用額度、已用額度、剩餘額度與底下卡片）
  * - installment_groups: 當月明細有引用到的分期群組完整期數資料
+ * - reconcile_states: 跨裝置對帳實際金額與已繳費狀態
+ * - recurring_rules: 週期性支付規則清單
+ * - auto_generated: 本次載入自動補登的到期週期性紀錄筆數
  */
 function doGet(e) {
   try {
@@ -223,16 +698,32 @@ function doGet(e) {
     }
 
     const tz = Session.getScriptTimeZone();
+    const todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     const requestedMonth = String(params.month || '').trim() ||
       Utilities.formatDate(new Date(), tz, 'yyyy-MM');
 
     const sheets = ensureSheets_();
     const recordsSheet = sheets.recordsSheet;
     const accountsSheet = sheets.accountsSheet;
+    const reconcileStateSheet = sheets.reconcileStateSheet;
+    const recurringRulesSheet = sheets.recurringRulesSheet;
+
+    // 若僅查詢 ReconcileState（?token=...&action=getReconcileState）
+    if (String(params.action || '').trim() === 'getReconcileState') {
+      return jsonResponse_({
+        ok: true,
+        reconcile_states: readReconcileStates_(reconcileStateSheet)
+      });
+    }
+
+    // 0. 先自動補登到期的週期性支付規則，讓下方明細與餘額即時反映
+    const recurringRes = processDueRecurringRules_(recurringRulesSheet, recordsSheet, todayStr);
 
     // 1. 先讀取 Accounts（以利識別信用卡帳戶與所屬 bank_name）
     const accValues = accountsSheet.getDataRange().getValues();
-    const accMap = getHeaderMap_(accValues[0] || [], ACCOUNT_HEADERS);
+    const accHeaderRow = accValues[0] || [];
+    const accMap = getHeaderMap_(accHeaderRow, ACCOUNT_HEADERS);
+    const paymentDayCol = resolveAccountPaymentDayCol_(accHeaderRow, accMap);
     const rawAccounts = [];
     const cardBankByAccount = {}; // { [cardAccountName]: bankName }
 
@@ -245,13 +736,17 @@ function doGet(e) {
       const initialBalance = Number(row[accMap.initial_balance]) || 0;
       const bankName = String(row[accMap.bank_name] || '').trim();
       const creditLimit = Math.max(Number(row[accMap.credit_limit]) || 0, 0);
+      const statementDay = type === 'card' ? normalizeDayOfMonth_(row[accMap.statement_day]) : '';
+      const paymentDay = type === 'card' ? normalizeDayOfMonth_(row[paymentDayCol]) : '';
 
       rawAccounts.push({
         account_name: name,
         type: type,
         initial_balance: initialBalance,
         bank_name: bankName,
-        credit_limit: creditLimit
+        credit_limit: creditLimit,
+        statement_day: statementDay,
+        payment_day: paymentDay
       });
 
       if (type === 'card') {
@@ -297,6 +792,9 @@ function doGet(e) {
       const transferTo = String(row[recMap.transfer_to] || '').trim();
       const instGroupId = String(row[recMap.installment_group_id] || '').trim();
       const instInfo = String(row[recMap.installment_info] || '').trim();
+      const subcategory = String(row[recMap.subcategory] || '').trim();
+      const ruleId = String(row[recMap.rule_id] || '').trim();
+      const firstInstallmentDate = formatDateCell_(row[recMap.first_installment_date]);
 
       // 累計帳戶收支與互轉
       if (recType === 'transfer') {
@@ -344,6 +842,7 @@ function doGet(e) {
           type: recType,
           tx_kind: txKind,
           category: category,
+          subcategory: subcategory,
           amount: amount,
           note: note,
           created_at: createdAt,
@@ -351,7 +850,9 @@ function doGet(e) {
           account: account,
           transfer_to: transferTo,
           installment_group_id: instGroupId,
-          installment_info: instInfo
+          installment_info: instInfo,
+          rule_id: ruleId,
+          first_installment_date: firstInstallmentDate
         });
       }
     }
@@ -396,7 +897,10 @@ function doGet(e) {
         grp.used_credit = round2_(grp.used_credit + cardUsed);
         grp.cards.push({
           account_name: acc.account_name,
-          used_credit: cardUsed
+          used_credit: cardUsed,
+          statement_day: acc.statement_day,
+          payment_day: acc.payment_day,
+          payment_due_day: acc.payment_day
         });
       }
 
@@ -406,6 +910,9 @@ function doGet(e) {
         initial_balance: acc.initial_balance,
         bank_name: acc.bank_name,
         credit_limit: acc.credit_limit,
+        statement_day: acc.statement_day,
+        payment_day: acc.payment_day,
+        payment_due_day: acc.payment_day,
         total_income: round2_(stats.income),
         total_expense: round2_(stats.expense),
         transfer_in: round2_(stats.transfer_in),
@@ -421,13 +928,18 @@ function doGet(e) {
       return grp;
     });
 
+    const reconcileStates = readReconcileStates_(reconcileStateSheet);
+
     return jsonResponse_({
       ok: true,
       month: requestedMonth,
       records: monthRecords,
       accounts: accounts,
       credit_banks: creditBanks,
-      installment_groups: installmentGroups
+      installment_groups: installmentGroups,
+      reconcile_states: reconcileStates,
+      recurring_rules: recurringRes.rules,
+      auto_generated: recurringRes.autoGenerated
     });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err.message || String(err) });
@@ -436,11 +948,15 @@ function doGet(e) {
 
 /**
  * POST (text/plain JSON):
- * - action: "add"         新增收入／支出（信用卡分期期數 > 1 自動拆月為 N 筆）
- * - action: "transfer"    銀行／現金帳戶互轉（不計入收支與支出圓餅圖）
- * - action: "update"      編輯單筆紀錄（保留 id、created_at、分期欄位）
- * - action: "delete"      刪除單筆或整組分期紀錄
- * - action: "saveAccount" 新增或更新 Accounts（支援 bank_name 與同銀行共用 credit_limit）
+ * - action: "add"                 新增收入／支出（信用卡分期期數 > 1 自動拆月為 N 筆）
+ * - action: "transfer"            銀行／現金帳戶互轉（不計入收支與支出圓餅圖）
+ * - action: "update"              編輯單筆紀錄（保留 id、created_at、分期欄位）
+ * - action: "delete"              刪除單筆或整組分期紀錄
+ * - action: "saveAccount"         新增或更新 Accounts（支援 bank_name 與同銀行共用 credit_limit）
+ * - action: "saveReconcileState"  跨裝置儲存對帳實際金額與已繳費狀態（含 payment_tx_id）
+ * - action: "unmarkReconcilePaid" 取消已繳費標記，並依 payment_tx_id 精準刪除對應繳費紀錄
+ * - action: "saveRule"            新增／編輯／啟停週期性支付規則（支援首期即生效與年付信用卡分期）
+ * - action: "deleteRule"          依 rule_id 刪除週期性支付規則
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -463,6 +979,8 @@ function doPost(e) {
     const sheets = ensureSheets_();
     const recordsSheet = sheets.recordsSheet;
     const accountsSheet = sheets.accountsSheet;
+    const reconcileStateSheet = sheets.reconcileStateSheet;
+    const recurringRulesSheet = sheets.recurringRulesSheet;
 
     // =====================================================
     // 1. action === "add"（收入／支出，含信用卡分期自動拆月）
@@ -471,6 +989,7 @@ function doPost(e) {
       const date = formatDateCell_(body.date);
       const type = normalizeRecordType_(body.type, 'normal');
       const category = String(body.category || '').trim();
+      const subcategory = String(body.subcategory || '').trim();
       const totalAmount = Number(body.amount);
       const note = String(body.note || '').trim();
       const paymentMethod = normalizePaymentMethod_(body.payment_method);
@@ -492,7 +1011,7 @@ function doPost(e) {
       const headerWidth = Math.max(recordsSheet.getLastColumn(), RECORD_HEADERS.length);
       const recHeaderRow = recordsSheet.getRange(1, 1, 1, headerWidth).getValues()[0];
       const recMap = getHeaderMap_(recHeaderRow, RECORD_HEADERS);
-      const rowWidth = getMaxColWidth_(recMap, RECORD_HEADERS.length);
+      const rowWidth = getMaxColWidth_(recMap, Math.max(recHeaderRow.length, RECORD_HEADERS.length));
 
       const rowsToWrite = [];
       const createdIds = [];
@@ -523,6 +1042,9 @@ function doPost(e) {
           row[recMap.installment_info] = instInfo;
           row[recMap.tx_kind] = 'installment';
           row[recMap.transfer_to] = '';
+          row[recMap.subcategory] = subcategory;
+          row[recMap.rule_id] = '';
+          row[recMap.first_installment_date] = date;
 
           rowsToWrite.push(row);
           createdIds.push(recId);
@@ -543,6 +1065,9 @@ function doPost(e) {
         row[recMap.installment_info] = '';
         row[recMap.tx_kind] = 'normal';
         row[recMap.transfer_to] = '';
+        row[recMap.subcategory] = subcategory;
+        row[recMap.rule_id] = '';
+        row[recMap.first_installment_date] = '';
 
         rowsToWrite.push(row);
         createdIds.push(recId);
@@ -551,6 +1076,7 @@ function doPost(e) {
       const startRow = recordsSheet.getLastRow() + 1;
       recordsSheet.getRange(startRow, recMap.date + 1, rowsToWrite.length, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, recMap.installment_info + 1, rowsToWrite.length, 1).setNumberFormat('@');
+      recordsSheet.getRange(startRow, recMap.first_installment_date + 1, rowsToWrite.length, 1).setNumberFormat('@');
       recordsSheet.getRange(startRow, 1, rowsToWrite.length, rowWidth).setValues(rowsToWrite);
       SpreadsheetApp.flush();
 
@@ -684,6 +1210,11 @@ function doPost(e) {
           recordsSheet.getRange(rowNum, recMap.account + 1).setValue(account);
           recordsSheet.getRange(rowNum, recMap.tx_kind + 1).setValue(finalTxKind);
           recordsSheet.getRange(rowNum, recMap.transfer_to + 1).setValue(transferTo);
+          if (Object.prototype.hasOwnProperty.call(body, 'subcategory')) {
+            recordsSheet.getRange(rowNum, recMap.subcategory + 1).setValue(
+              recType === 'transfer' ? '' : String(body.subcategory || '').trim()
+            );
+          }
           SpreadsheetApp.flush();
 
           return jsonResponse_({ ok: true, action: 'update', id: targetId });
@@ -747,11 +1278,17 @@ function doPost(e) {
     // =====================================================
     if (action === 'saveAccount') {
       const accountName = String(body.account_name || '').trim();
-      const originalName = String(body.original_name || '').trim();
+      const originalName = String(body.original_account_name || body.original_name || '').trim();
       const type = normalizeAccountType_(body.type);
+      const originalType = body.original_type ? normalizeAccountType_(body.original_type) : type;
       const initialBalance = type === 'card' ? 0 : (Number(body.initial_balance) || 0);
       const bankName = String(body.bank_name || '').trim();
       let creditLimit = type === 'card' ? Math.max(Number(body.credit_limit) || 0, 0) : 0;
+
+      const rawStatementDay = body.statement_day;
+      const rawPaymentDay = body.payment_day !== undefined ? body.payment_day : body.payment_due_day;
+      const statementDay = type === 'card' ? normalizeDayOfMonth_(rawStatementDay) : '';
+      const paymentDay = type === 'card' ? normalizeDayOfMonth_(rawPaymentDay) : '';
 
       if (!accountName) {
         return jsonResponse_({ ok: false, action: 'saveAccount', error: '請輸入帳戶名稱' });
@@ -762,9 +1299,17 @@ function doPost(e) {
       if (!isFinite(creditLimit) || creditLimit < 0) {
         return jsonResponse_({ ok: false, action: 'saveAccount', error: '信用額度格式不正確' });
       }
+      if (type === 'card' && rawStatementDay !== '' && rawStatementDay !== null && rawStatementDay !== undefined && statementDay === '') {
+        return jsonResponse_({ ok: false, action: 'saveAccount', error: '結帳日請輸入 1 ～ 31 之間的整數' });
+      }
+      if (type === 'card' && rawPaymentDay !== '' && rawPaymentDay !== null && rawPaymentDay !== undefined && paymentDay === '') {
+        return jsonResponse_({ ok: false, action: 'saveAccount', error: '繳款日請輸入 1 ～ 31 之間的整數' });
+      }
 
       const accValues = accountsSheet.getDataRange().getValues();
-      const accMap = getHeaderMap_(accValues[0] || [], ACCOUNT_HEADERS);
+      const accHeaderRow = accValues[0] || [];
+      const accMap = getHeaderMap_(accHeaderRow, ACCOUNT_HEADERS);
+      const paymentDayCol = resolveAccountPaymentDayCol_(accHeaderRow, accMap);
       const lookupName = originalName || accountName;
 
       let existingRowNum = -1;
@@ -776,7 +1321,7 @@ function doPost(e) {
         const curBank = String(accValues[i][accMap.bank_name] || '').trim();
         const curLimit = Math.max(Number(accValues[i][accMap.credit_limit]) || 0, 0);
 
-        if (curName === lookupName) {
+        if (curName === lookupName && curType === originalType) {
           existingRowNum = i + 1;
         }
         if (type === 'card' && bankName && curType === 'card' && curBank === bankName && curLimit > existingBankLimit) {
@@ -789,11 +1334,12 @@ function doPost(e) {
         creditLimit = existingBankLimit;
       }
 
-      // 若改名後與其他已存在帳戶重複，阻擋避免衝突
+      // 若改名後與同類型其他已存在帳戶重複，阻擋避免衝突
       if (originalName && originalName !== accountName) {
         for (let i = 1; i < accValues.length; i++) {
           const curName = String(accValues[i][accMap.account_name] || '').trim();
-          if (curName === accountName && (i + 1) !== existingRowNum) {
+          const curType = normalizeAccountType_(accValues[i][accMap.type]);
+          if (curName === accountName && curType === type && (i + 1) !== existingRowNum) {
             return jsonResponse_({ ok: false, action: 'saveAccount', error: '已有相同名稱的帳戶：' + accountName });
           }
         }
@@ -805,6 +1351,8 @@ function doPost(e) {
         accountsSheet.getRange(existingRowNum, accMap.initial_balance + 1).setValue(initialBalance);
         accountsSheet.getRange(existingRowNum, accMap.bank_name + 1).setValue(bankName);
         accountsSheet.getRange(existingRowNum, accMap.credit_limit + 1).setValue(creditLimit);
+        accountsSheet.getRange(existingRowNum, accMap.statement_day + 1).setValue(statementDay);
+        accountsSheet.getRange(existingRowNum, paymentDayCol + 1).setValue(paymentDay);
 
         // 若帳戶更名，同步更新 Records 中的 account 與 transfer_to
         if (originalName && originalName !== accountName) {
@@ -822,13 +1370,15 @@ function doPost(e) {
           }
         }
       } else {
-        const accRowWidth = getMaxColWidth_(accMap, ACCOUNT_HEADERS.length);
+        const accRowWidth = Math.max(getMaxColWidth_(accMap, ACCOUNT_HEADERS.length), paymentDayCol + 1);
         const newRow = new Array(accRowWidth).fill('');
         newRow[accMap.account_name] = accountName;
         newRow[accMap.type] = type;
         newRow[accMap.initial_balance] = initialBalance;
         newRow[accMap.bank_name] = bankName;
         newRow[accMap.credit_limit] = creditLimit;
+        newRow[accMap.statement_day] = statementDay;
+        newRow[paymentDayCol] = paymentDay;
         accountsSheet.appendRow(newRow);
       }
 
@@ -852,8 +1402,463 @@ function doPost(e) {
         type: type,
         initial_balance: initialBalance,
         bank_name: bankName,
-        credit_limit: creditLimit
+        credit_limit: creditLimit,
+        statement_day: statementDay,
+        payment_day: paymentDay,
+        payment_due_day: paymentDay
       });
+    }
+
+    // =====================================================
+    // 6. action === "saveReconcileState"（跨裝置儲存對帳實際金額與已繳費狀態）
+    // =====================================================
+    if (action === 'saveReconcileState') {
+      const accountType = body.account_type ? normalizeAccountType_(body.account_type) : '';
+      const accountName = String(body.account_name || '').trim();
+      const accountId = String(body.account_id || '').trim() ||
+        (accountType && accountName ? (accountType + '::' + accountName) : accountName);
+      const periodKey = String(body.period_key || '').trim();
+
+      if (!accountId || !periodKey) {
+        return jsonResponse_({
+          ok: false,
+          action: 'saveReconcileState',
+          error: '缺少 account_id 或 period_key'
+        });
+      }
+
+      const stateKey = String(body.state_key || '').trim() || (accountId + '::' + periodKey);
+      const nowIso = new Date().toISOString();
+
+      const hasActualField = Object.prototype.hasOwnProperty.call(body, 'actual_amount');
+      const hasPaidFlagField = Object.prototype.hasOwnProperty.call(body, 'paid_flag');
+      const hasPaidAtField = Object.prototype.hasOwnProperty.call(body, 'paid_at');
+      const hasPaidAmtField = Object.prototype.hasOwnProperty.call(body, 'paid_amount');
+      const hasPaymentTxIdField = Object.prototype.hasOwnProperty.call(body, 'payment_tx_id');
+      const hasPaidFromField = Object.prototype.hasOwnProperty.call(body, 'paid_from_account');
+      const hasClearedAtField = Object.prototype.hasOwnProperty.call(body, 'cleared_at');
+
+      let nextActual = '';
+      if (hasActualField) {
+        const rawActual = body.actual_amount;
+        if (rawActual === '' || rawActual === null || rawActual === undefined) {
+          nextActual = '';
+        } else {
+          const numActual = Number(rawActual);
+          if (!isFinite(numActual)) {
+            return jsonResponse_({
+              ok: false,
+              action: 'saveReconcileState',
+              error: 'actual_amount 格式不正確'
+            });
+          }
+          nextActual = String(round2_(numActual));
+        }
+      }
+
+      const values = reconcileStateSheet.getDataRange().getValues();
+      const map = getHeaderMap_(values[0] || [], RECONCILE_STATE_HEADERS);
+      const rowWidth = getMaxColWidth_(map, RECONCILE_STATE_HEADERS.length);
+
+      let foundRowIdx = -1;
+      for (let i = 1; i < values.length; i++) {
+        const rowKey = String(values[i][map.state_key] || '').trim();
+        const rowAcctId = String(values[i][map.account_id] || '').trim();
+        const rowPeriod = String(values[i][map.period_key] || '').trim();
+        if (rowKey === stateKey || (rowAcctId === accountId && rowPeriod === periodKey)) {
+          foundRowIdx = i;
+          break;
+        }
+      }
+
+      const existingRow = foundRowIdx !== -1 ? values[foundRowIdx] : null;
+      const finalActual = hasActualField
+        ? nextActual
+        : (existingRow && existingRow[map.actual_amount] !== '' && existingRow[map.actual_amount] !== null && existingRow[map.actual_amount] !== undefined
+          ? String(existingRow[map.actual_amount]).trim()
+          : '');
+
+      const finalPaidFlag = hasPaidFlagField
+        ? parseBoolCell_(body.paid_flag)
+        : (existingRow ? parseBoolCell_(existingRow[map.paid_flag]) : false);
+
+      let finalPaidAt = existingRow ? formatDateCell_(existingRow[map.paid_at]) : '';
+      if (hasPaidAtField) {
+        finalPaidAt = body.paid_at ? formatDateCell_(body.paid_at) : '';
+      } else if (hasPaidFlagField && !finalPaidFlag) {
+        finalPaidAt = '';
+      }
+
+      let finalPaidAmount = (existingRow && existingRow[map.paid_amount] !== '' && existingRow[map.paid_amount] !== null && !isNaN(Number(existingRow[map.paid_amount])))
+        ? round2_(Number(existingRow[map.paid_amount]))
+        : '';
+      if (hasPaidAmtField) {
+        finalPaidAmount = (body.paid_amount === '' || body.paid_amount === null || body.paid_amount === undefined)
+          ? ''
+          : (isFinite(Number(body.paid_amount)) ? round2_(Number(body.paid_amount)) : '');
+      } else if (hasPaidFlagField && !finalPaidFlag) {
+        finalPaidAmount = '';
+      }
+
+      let finalPaymentTxId = existingRow ? String(existingRow[map.payment_tx_id] || '').trim() : '';
+      if (hasPaymentTxIdField) {
+        finalPaymentTxId = String(body.payment_tx_id || '').trim();
+      } else if (hasPaidFlagField && !finalPaidFlag) {
+        finalPaymentTxId = '';
+      }
+
+      let finalPaidFrom = existingRow ? String(existingRow[map.paid_from_account] || '').trim() : '';
+      if (hasPaidFromField) {
+        finalPaidFrom = String(body.paid_from_account || '').trim();
+      } else if (hasPaidFlagField && !finalPaidFlag) {
+        finalPaidFrom = '';
+      }
+
+      let finalClearedAt = existingRow
+        ? (existingRow[map.cleared_at] instanceof Date ? existingRow[map.cleared_at].toISOString() : String(existingRow[map.cleared_at] || '').trim())
+        : '';
+      if (hasClearedAtField) {
+        finalClearedAt = String(body.cleared_at || '').trim();
+      } else if (hasPaidFlagField) {
+        finalClearedAt = finalPaidFlag ? '' : nowIso;
+      }
+
+      const rowData = new Array(rowWidth).fill('');
+      rowData[map.state_key] = stateKey;
+      rowData[map.account_id] = accountId;
+      rowData[map.account_type] = accountType || (existingRow ? String(existingRow[map.account_type] || '').trim() : '');
+      rowData[map.account_name] = accountName || (existingRow ? String(existingRow[map.account_name] || '').trim() : '');
+      rowData[map.period_key] = periodKey;
+      rowData[map.actual_amount] = finalActual;
+      rowData[map.paid_flag] = finalPaidFlag;
+      rowData[map.paid_at] = finalPaidAt;
+      rowData[map.paid_amount] = finalPaidAmount;
+      rowData[map.payment_tx_id] = finalPaymentTxId;
+      rowData[map.paid_from_account] = finalPaidFrom;
+      rowData[map.cleared_at] = finalClearedAt;
+      rowData[map.updated_at] = nowIso;
+
+      const targetRowNum = foundRowIdx !== -1 ? (foundRowIdx + 1) : (reconcileStateSheet.getLastRow() + 1);
+      reconcileStateSheet.getRange(targetRowNum, map.state_key + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.period_key + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.actual_amount + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.paid_at + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.payment_tx_id + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, 1, 1, rowWidth).setValues([rowData]);
+      SpreadsheetApp.flush();
+
+      return jsonResponse_({
+        ok: true,
+        action: 'saveReconcileState',
+        state: {
+          state_key: stateKey,
+          account_id: accountId,
+          account_type: rowData[map.account_type],
+          account_name: rowData[map.account_name],
+          period_key: periodKey,
+          actual_amount: finalActual,
+          paid_flag: finalPaidFlag,
+          paid_at: finalPaidAt,
+          paid_amount: finalPaidAmount,
+          payment_tx_id: finalPaymentTxId,
+          paid_from_account: finalPaidFrom,
+          cleared_at: finalClearedAt,
+          updated_at: nowIso
+        }
+      });
+    }
+
+    // =====================================================
+    // 7. action === "unmarkReconcilePaid"（取消已繳費標記，並依 payment_tx_id 精準刪帳）
+    // =====================================================
+    if (action === 'unmarkReconcilePaid') {
+      const accountType = body.account_type ? normalizeAccountType_(body.account_type) : '';
+      const accountName = String(body.account_name || '').trim();
+      const accountId = String(body.account_id || '').trim() ||
+        (accountType && accountName ? (accountType + '::' + accountName) : accountName);
+      const periodKey = String(body.period_key || '').trim();
+
+      if (!accountId || !periodKey) {
+        return jsonResponse_({
+          ok: false,
+          action: 'unmarkReconcilePaid',
+          error: '缺少 account_id 或 period_key'
+        });
+      }
+
+      const stateKey = String(body.state_key || '').trim() || (accountId + '::' + periodKey);
+      const nowIso = new Date().toISOString();
+
+      const stateValues = reconcileStateSheet.getDataRange().getValues();
+      const map = getHeaderMap_(stateValues[0] || [], RECONCILE_STATE_HEADERS);
+      const rowWidth = getMaxColWidth_(map, RECONCILE_STATE_HEADERS.length);
+
+      let foundRowIdx = -1;
+      for (let i = 1; i < stateValues.length; i++) {
+        const rowKey = String(stateValues[i][map.state_key] || '').trim();
+        const rowAcctId = String(stateValues[i][map.account_id] || '').trim();
+        const rowPeriod = String(stateValues[i][map.period_key] || '').trim();
+        if (rowKey === stateKey || (rowAcctId === accountId && rowPeriod === periodKey)) {
+          foundRowIdx = i;
+          break;
+        }
+      }
+
+      const existingRow = foundRowIdx !== -1 ? stateValues[foundRowIdx] : null;
+      const targetTxId = String(body.payment_tx_id || '').trim() ||
+        (existingRow ? String(existingRow[map.payment_tx_id] || '').trim() : '');
+
+      // 嚴格只依 payment_tx_id 精準比對 Records.id 刪除，絕不使用金額／日期／卡號模糊比對
+      let deletedTx = false;
+      let alreadyDeleted = false;
+
+      if (targetTxId) {
+        const recValues = recordsSheet.getDataRange().getValues();
+        if (recValues.length >= 2) {
+          const recMap = getHeaderMap_(recValues[0], RECORD_HEADERS);
+          for (let i = 1; i < recValues.length; i++) {
+            if (String(recValues[i][recMap.id] || '').trim() === targetTxId) {
+              recordsSheet.deleteRow(i + 1);
+              deletedTx = true;
+              break;
+            }
+          }
+        }
+        if (!deletedTx) {
+          alreadyDeleted = true;
+        }
+      } else {
+        alreadyDeleted = true;
+      }
+
+      const keptActual = (existingRow && existingRow[map.actual_amount] !== '' && existingRow[map.actual_amount] !== null && existingRow[map.actual_amount] !== undefined)
+        ? String(existingRow[map.actual_amount]).trim()
+        : '';
+
+      const rowData = new Array(rowWidth).fill('');
+      rowData[map.state_key] = stateKey;
+      rowData[map.account_id] = accountId;
+      rowData[map.account_type] = accountType || (existingRow ? String(existingRow[map.account_type] || '').trim() : '');
+      rowData[map.account_name] = accountName || (existingRow ? String(existingRow[map.account_name] || '').trim() : '');
+      rowData[map.period_key] = periodKey;
+      rowData[map.actual_amount] = keptActual;
+      rowData[map.paid_flag] = false;
+      rowData[map.paid_at] = '';
+      rowData[map.paid_amount] = '';
+      rowData[map.payment_tx_id] = '';
+      rowData[map.paid_from_account] = '';
+      rowData[map.cleared_at] = nowIso;
+      rowData[map.updated_at] = nowIso;
+
+      const targetRowNum = foundRowIdx !== -1 ? (foundRowIdx + 1) : (reconcileStateSheet.getLastRow() + 1);
+      reconcileStateSheet.getRange(targetRowNum, map.state_key + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.period_key + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.actual_amount + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.paid_at + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, map.payment_tx_id + 1).setNumberFormat('@');
+      reconcileStateSheet.getRange(targetRowNum, 1, 1, rowWidth).setValues([rowData]);
+      SpreadsheetApp.flush();
+
+      return jsonResponse_({
+        ok: true,
+        action: 'unmarkReconcilePaid',
+        deleted_tx: deletedTx,
+        already_deleted: alreadyDeleted,
+        deleted_tx_id: deletedTx ? targetTxId : '',
+        state: {
+          state_key: stateKey,
+          account_id: accountId,
+          account_type: rowData[map.account_type],
+          account_name: rowData[map.account_name],
+          period_key: periodKey,
+          actual_amount: keptActual,
+          paid_flag: false,
+          paid_at: '',
+          paid_amount: '',
+          payment_tx_id: '',
+          paid_from_account: '',
+          cleared_at: nowIso,
+          updated_at: nowIso
+        }
+      });
+    }
+
+    // =====================================================
+    // 8. action === "saveRule"（新增／編輯／啟停週期性支付規則）
+    // =====================================================
+    if (action === 'saveRule') {
+      const incomingId = String(body.rule_id || body.id || '').trim();
+      const rawEnabled = body.enabled !== undefined
+        ? body.enabled
+        : (body.active !== undefined ? body.active : true);
+      const enabled = parseBoolCell_(rawEnabled);
+      const frequency = normalizeFrequency_(body.frequency || body.freq);
+      const interval = Math.max(Math.floor(Number(body.interval) || 1), 1);
+      const type = normalizeRecordType_(body.type, 'normal') === 'income' ? 'income' : 'expense';
+      const category = String(body.category || '').trim();
+      const subcategory = String(body.subcategory || body.sub_category || '').trim();
+      const amount = Number(body.amount);
+      const paymentMethod = isCardPaymentMethod_(body.payment_method) ? 'card' : 'cash';
+      const account = String(body.account || '').trim();
+      const installments = normalizeRuleInstallments_(frequency, type, paymentMethod, body.installments);
+      const note = String(body.note || '').trim();
+      const runFirstNow = parseBoolCell_(body.run_first_now);
+
+      if (!category) {
+        return jsonResponse_({ ok: false, action: 'saveRule', error: '請輸入或選擇分類' });
+      }
+      if (!isFinite(amount) || amount <= 0) {
+        return jsonResponse_({ ok: false, action: 'saveRule', error: '請輸入大於 0 的金額' });
+      }
+
+      const values = recurringRulesSheet.getDataRange().getValues();
+      const headerRow = values[0] || [];
+      const map = getHeaderMap_(headerRow, RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+      const rowWidth = getMaxColWidth_(map, Math.max(headerRow.length, RECURRING_RULE_HEADERS.length));
+
+      let foundRowIdx = -1;
+      if (incomingId) {
+        for (let i = 1; i < values.length; i++) {
+          if (String(values[i][map.rule_id] || '').trim() === incomingId) {
+            foundRowIdx = i;
+            break;
+          }
+        }
+      }
+
+      const isNew = foundRowIdx === -1;
+      const existingRow = isNew ? null : values[foundRowIdx];
+      const ruleId = isNew ? (incomingId || ('rule_' + Utilities.getUuid().slice(0, 8))) : incomingId;
+
+      const existingFirstDate = existingRow ? formatDateCell_(existingRow[map.first_run_date]) : '';
+      const rawFirstDate = formatDateCell_(body.first_run_date || body.start_date || body.first_date);
+      const rawNextDate = formatDateCell_(body.next_date || body.next_run_date);
+
+      const firstRunDate = rawFirstDate || existingFirstDate || rawNextDate;
+      let nextDate = rawNextDate || firstRunDate;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) {
+        return jsonResponse_({ ok: false, action: 'saveRule', error: '請選擇正確的第一期或下次執行日期' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const createdAt = existingRow
+        ? (existingRow[map.created_at] instanceof Date
+          ? existingRow[map.created_at].toISOString()
+          : (String(existingRow[map.created_at] || '').trim() || nowIso))
+        : nowIso;
+
+      let generatedCount = 0;
+      const ruleObjForRun = {
+        rule_id: ruleId,
+        frequency: frequency,
+        interval: interval,
+        type: type,
+        category: category,
+        subcategory: subcategory,
+        amount: round2_(amount),
+        payment_method: paymentMethod,
+        account: account,
+        installments: installments,
+        note: note
+      };
+
+      // 新增規則且啟用、前端帶 run_first_now: true 時，立刻寫入第一期並將 next_date 往後推一個週期
+      if (isNew && enabled && runFirstNow && /^\d{4}-\d{2}-\d{2}$/.test(firstRunDate)) {
+        const genRes = writeRecurringOccurrenceToRecords_(recordsSheet, ruleObjForRun, firstRunDate);
+        generatedCount = genRes.count;
+        nextDate = advanceRecurringDate_(firstRunDate, frequency, interval);
+      }
+
+      const rowData = new Array(rowWidth).fill('');
+      if (existingRow) {
+        for (let c = 0; c < Math.min(existingRow.length, rowWidth); c++) {
+          rowData[c] = existingRow[c];
+        }
+      }
+      rowData[map.rule_id] = ruleId;
+      rowData[map.enabled] = enabled;
+      rowData[map.frequency] = frequency;
+      rowData[map.interval] = interval;
+      rowData[map.first_run_date] = firstRunDate;
+      rowData[map.next_date] = nextDate;
+      rowData[map.type] = type;
+      rowData[map.category] = category;
+      rowData[map.subcategory] = subcategory;
+      rowData[map.amount] = round2_(amount);
+      rowData[map.payment_method] = paymentMethod;
+      rowData[map.account] = account;
+      rowData[map.installments] = installments;
+      rowData[map.note] = note;
+      rowData[map.created_at] = createdAt;
+      rowData[map.updated_at] = nowIso;
+
+      const targetRowNum = isNew ? (recurringRulesSheet.getLastRow() + 1) : (foundRowIdx + 1);
+      recurringRulesSheet.getRange(targetRowNum, map.rule_id + 1).setNumberFormat('@');
+      recurringRulesSheet.getRange(targetRowNum, map.first_run_date + 1).setNumberFormat('@');
+      recurringRulesSheet.getRange(targetRowNum, map.next_date + 1).setNumberFormat('@');
+      recurringRulesSheet.getRange(targetRowNum, 1, 1, rowWidth).setValues([rowData]);
+      SpreadsheetApp.flush();
+
+      return jsonResponse_({
+        ok: true,
+        action: 'saveRule',
+        id: ruleId,
+        rule_id: ruleId,
+        generated_count: generatedCount,
+        rule: {
+          id: ruleId,
+          rule_id: ruleId,
+          enabled: enabled,
+          active: enabled,
+          frequency: frequency,
+          interval: interval,
+          first_run_date: firstRunDate,
+          next_date: nextDate,
+          next_run_date: nextDate,
+          type: type,
+          category: category,
+          subcategory: subcategory,
+          amount: round2_(amount),
+          payment_method: paymentMethod,
+          account: account,
+          installments: installments,
+          note: note,
+          created_at: createdAt,
+          updated_at: nowIso
+        }
+      });
+    }
+
+    // =====================================================
+    // 9. action === "deleteRule"（依 rule_id 刪除週期性支付規則）
+    // =====================================================
+    if (action === 'deleteRule') {
+      const targetRuleId = String(body.rule_id || body.id || '').trim();
+      if (!targetRuleId) {
+        return jsonResponse_({ ok: false, action: 'deleteRule', error: '缺少 rule_id' });
+      }
+
+      const values = recurringRulesSheet.getDataRange().getValues();
+      if (values.length < 2) {
+        return jsonResponse_({ ok: false, action: 'deleteRule', error: '找不到對應的週期規則 id: ' + targetRuleId });
+      }
+
+      const map = getHeaderMap_(values[0] || [], RECURRING_RULE_HEADERS, RECURRING_RULE_HEADER_ALIASES);
+      for (let i = 1; i < values.length; i++) {
+        if (String(values[i][map.rule_id] || '').trim() === targetRuleId) {
+          recurringRulesSheet.deleteRow(i + 1);
+          SpreadsheetApp.flush();
+          return jsonResponse_({
+            ok: true,
+            action: 'deleteRule',
+            id: targetRuleId,
+            rule_id: targetRuleId
+          });
+        }
+      }
+
+      return jsonResponse_({ ok: false, action: 'deleteRule', error: '找不到對應的週期規則 id: ' + targetRuleId });
     }
 
     return jsonResponse_({ ok: false, action: action, error: '不支援的 action: ' + action });

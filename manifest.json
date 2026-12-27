@@ -1,29 +1,29 @@
 {
-  "name": "輕記帳 Expense PWA",
-  "short_name": "輕記帳",
+  "name": "SH Ledger",
+  "short_name": "SH Ledger",
   "description": "手機優先的個人收支記帳 PWA，串接 Google Apps Script 後端",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f6f9",
-  "theme_color": "#0f766e",
+  "background_color": "#111827",
+  "theme_color": "#111827",
   "lang": "zh-Hant",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
