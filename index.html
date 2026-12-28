@@ -8808,7 +8808,7 @@
                 <span>${escapeHtml(formatDayHeader(date))}</span>
                 <span class="tabular">${escapeHtml(summaryParts.join(' · '))}</span>
               </div>
-              <div class="tx-list">${items.map((item) => renderTxItemHtml(item, { showDeferHint: true, allowQuickAccountSwitch: true })).join('')}</div>
+              <div class="tx-list">${items.map((item) => renderTxItemHtml(item, { showDeferHint: true, allowQuickAccountSwitch: true, includeAllAccountTypes: true })).join('')}</div>
             </div>
           `;
         }).join('');
