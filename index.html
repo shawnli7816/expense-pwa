@@ -705,6 +705,33 @@
       border-color: var(--brand);
     }
 
+    .rec-add-pill {
+      background: var(--brand-soft);
+      border-color: rgba(15, 118, 110, 0.35);
+      color: var(--brand-dark);
+      flex-shrink: 0;
+    }
+
+    .rec-add-pill:active {
+      background: rgba(15, 118, 110, 0.18);
+      border-color: var(--brand);
+    }
+
+    .rec-add-context-hint {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 11px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      border: 1px solid rgba(15, 118, 110, 0.22);
+      color: var(--brand-dark);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
     .mini-del-pill {
       padding: 3px 8px;
       border-radius: 8px;
@@ -3690,6 +3717,7 @@
           <div class="rec-toolbar" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;">
             <button id="rec-select-all-btn" class="mini-edit-pill" type="button">全選</button>
             <button id="rec-clear-sel-btn" class="mini-edit-pill" type="button">清除勾選</button>
+            <button id="rec-add-tx-btn" class="mini-edit-pill rec-add-pill" type="button">+ 新增帳務</button>
             <button id="rec-sort-btn" class="sort-toggle-btn" type="button" title="切換日期排序方向" style="margin-left:auto;">↓ 新→舊</button>
           </div>
 
@@ -4029,6 +4057,105 @@
         <button id="inst-redist-no-btn" type="button" class="secondary-btn" style="height:44px;">否，僅更新當期金額</button>
         <button id="inst-redist-cancel-btn" type="button" class="secondary-btn" style="background:transparent;">返回編輯</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Reconcile Quick Add Transaction Modal -->
+  <div id="rec-add-tx-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rec-add-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="rec-add-modal-title" class="modal-title">新增帳務</h2>
+        <button id="close-rec-add-modal-btn" class="icon-btn" type="button" aria-label="關閉新增帳務">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="rec-add-context-hint" class="rec-add-context-hint hidden"></div>
+
+      <form id="rec-add-tx-form" novalidate>
+        <div class="form-2col">
+          <div class="input-group">
+            <label class="field-label" for="rec-add-type-select">收支類型</label>
+            <select id="rec-add-type-select" class="select-input">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="rec-add-amount-input">金額（NT$）</label>
+            <input id="rec-add-amount-input" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="0" required style="height:40px;">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="rec-add-date-input">日期</label>
+          <div class="date-picker-row">
+            <input id="rec-add-date-input" class="text-input tabular" type="date" required style="height:40px;">
+            <button id="rec-add-date-today-btn" class="date-today-btn" type="button" style="height:40px;">今天</button>
+          </div>
+        </div>
+
+        <div class="form-2col">
+          <div class="input-group">
+            <label class="field-label" for="rec-add-pay-select">支付方式</label>
+            <select id="rec-add-pay-select" class="select-input">
+              <option value="cash">💵 現金</option>
+              <option value="bank">🏦 銀行轉帳</option>
+              <option value="card">💳 信用卡</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="rec-add-account-select">帳戶</label>
+            <select id="rec-add-account-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <div id="rec-add-inst-wrap" class="input-group hidden">
+          <label class="field-label" for="rec-add-inst-select">分期期數</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="rec-add-inst-select" class="select-input" style="flex:1;">
+              <option value="1">1 期（一次付清）</option>
+              <option value="3">3 期</option>
+              <option value="6">6 期</option>
+              <option value="12">12 期</option>
+              <option value="18">18 期</option>
+              <option value="24">24 期</option>
+              <option value="custom">自訂期數</option>
+            </select>
+            <input id="rec-add-inst-custom" class="text-input tabular hidden" type="number" inputmode="numeric" min="2" max="60" placeholder="輸入期數（如 9）" style="flex:1;height:40px;">
+          </div>
+          <div id="rec-add-inst-preview" class="helper-text tabular" style="margin-top:4px;"></div>
+        </div>
+
+        <div class="form-2col">
+          <div class="input-group">
+            <label class="field-label" for="rec-add-cat-select">主分類</label>
+            <select id="rec-add-cat-select" class="select-input"></select>
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="rec-add-subcat-select">細分項（選填）</label>
+            <select id="rec-add-subcat-select" class="select-input"></select>
+          </div>
+        </div>
+
+        <div id="rec-add-subcat-custom-wrap" class="input-group hidden">
+          <input id="rec-add-subcat-custom" class="text-input" type="text" maxlength="20" placeholder="輸入自訂細分項" style="height:40px;">
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="rec-add-note-input">備註</label>
+          <input id="rec-add-note-input" class="text-input" type="text" maxlength="100" placeholder="選填（如：補登帳單明細）" style="height:40px;">
+        </div>
+
+        <div id="rec-add-error-box" class="inline-error hidden" role="alert"></div>
+
+        <div class="modal-actions">
+          <button id="cancel-rec-add-btn" type="button" class="secondary-btn">取消</button>
+          <button id="save-rec-add-btn" type="submit" class="primary-btn" style="height:44px;border-radius:12px;">新增帳務</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -4460,6 +4587,7 @@
         reconcileDeferringId: '',
         reconcilePaySubmitting: false,
         reconcilePayManualEdited: false,
+        reconcileAddTxSaving: false,
         accountFormType: 'bank',
         ruleEnabled: true,
         editingRuleOriginal: null,
@@ -4572,6 +4700,7 @@
         recSortBtn: document.getElementById('rec-sort-btn'),
         recSelectAllBtn: document.getElementById('rec-select-all-btn'),
         recClearSelBtn: document.getElementById('rec-clear-sel-btn'),
+        recAddTxBtn: document.getElementById('rec-add-tx-btn'),
         recErrorBox: document.getElementById('rec-error-box'),
         recListContainer: document.getElementById('rec-list-container'),
         recMarkDoneBtn: document.getElementById('rec-mark-done-btn'),
@@ -4688,6 +4817,29 @@
         instRedistYesBtn: document.getElementById('inst-redist-yes-btn'),
         instRedistNoBtn: document.getElementById('inst-redist-no-btn'),
         instRedistCancelBtn: document.getElementById('inst-redist-cancel-btn'),
+
+        recAddTxModal: document.getElementById('rec-add-tx-modal'),
+        closeRecAddModalBtn: document.getElementById('close-rec-add-modal-btn'),
+        recAddContextHint: document.getElementById('rec-add-context-hint'),
+        recAddTxForm: document.getElementById('rec-add-tx-form'),
+        recAddTypeSelect: document.getElementById('rec-add-type-select'),
+        recAddAmountInput: document.getElementById('rec-add-amount-input'),
+        recAddDateInput: document.getElementById('rec-add-date-input'),
+        recAddDateTodayBtn: document.getElementById('rec-add-date-today-btn'),
+        recAddPaySelect: document.getElementById('rec-add-pay-select'),
+        recAddAccountSelect: document.getElementById('rec-add-account-select'),
+        recAddInstWrap: document.getElementById('rec-add-inst-wrap'),
+        recAddInstSelect: document.getElementById('rec-add-inst-select'),
+        recAddInstCustom: document.getElementById('rec-add-inst-custom'),
+        recAddInstPreview: document.getElementById('rec-add-inst-preview'),
+        recAddCatSelect: document.getElementById('rec-add-cat-select'),
+        recAddSubcatSelect: document.getElementById('rec-add-subcat-select'),
+        recAddSubcatCustomWrap: document.getElementById('rec-add-subcat-custom-wrap'),
+        recAddSubcatCustom: document.getElementById('rec-add-subcat-custom'),
+        recAddNoteInput: document.getElementById('rec-add-note-input'),
+        recAddErrorBox: document.getElementById('rec-add-error-box'),
+        cancelRecAddBtn: document.getElementById('cancel-rec-add-btn'),
+        saveRecAddBtn: document.getElementById('save-rec-add-btn'),
 
         ruleModal: document.getElementById('rule-modal'),
         ruleModalTitle: document.getElementById('rule-modal-title'),
@@ -10275,6 +10427,266 @@
         el.instRedistModal.classList.add('hidden');
       }
 
+      // Reconcile Quick Add Transaction Modal Helpers
+      function computeReconcileDefaultAddDate() {
+        const today = getTodayDate();
+        const start = state.reconcileStartDate;
+        const end = state.reconcileEndDate;
+        if (end && /^\d{4}-\d{2}-\d{2}$/.test(end) && today > end) return end;
+        if (start && /^\d{4}-\d{2}-\d{2}$/.test(start) && today < start) return start;
+        return today;
+      }
+
+      function populateRecAddCategoryOptions(type, selectedCat = '') {
+        const list = CATEGORIES[type] || CATEGORIES.expense;
+        let html = list.map((c) => `<option value="${escapeHtml(c.name)}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+        if (selectedCat && !list.some((c) => c.name === selectedCat)) {
+          html += `<option value="${escapeHtml(selectedCat)}">${escapeHtml(selectedCat)}</option>`;
+        }
+        el.recAddCatSelect.innerHTML = html;
+        el.recAddCatSelect.value = selectedCat || list[0].name;
+        populateRecAddSubcatOptions(type, el.recAddCatSelect.value);
+      }
+
+      function populateRecAddSubcatOptions(type, category, selectedSub = '') {
+        const def = getCategoryDef(category, type);
+        const subs = def && Array.isArray(def.subs) ? def.subs : [];
+        let html = `<option value="">不選</option>`;
+        for (const s of subs) {
+          html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+        }
+        html += `<option value="__custom__">＋ 自訂細分項...</option>`;
+        el.recAddSubcatSelect.innerHTML = html;
+        if (selectedSub && subs.includes(selectedSub)) {
+          el.recAddSubcatSelect.value = selectedSub;
+          el.recAddSubcatCustomWrap.classList.add('hidden');
+          el.recAddSubcatCustom.value = '';
+        } else if (selectedSub) {
+          el.recAddSubcatSelect.value = '__custom__';
+          el.recAddSubcatCustomWrap.classList.remove('hidden');
+          el.recAddSubcatCustom.value = selectedSub;
+        } else {
+          el.recAddSubcatSelect.value = '';
+          el.recAddSubcatCustomWrap.classList.add('hidden');
+          el.recAddSubcatCustom.value = '';
+        }
+      }
+
+      function populateRecAddAccountOptions(payType, selectedAcct = '') {
+        const normType = payType === 'card' ? 'card' : (payType === 'bank' ? 'bank' : 'cash');
+        const list = getSortedAccountsByType(normType);
+        let html = '';
+        if (list.length > 0) {
+          for (const acc of list) {
+            html += `<option value="${escapeHtml(acc.account_name)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)}</option>`;
+          }
+        } else if (normType === 'cash') {
+          html += `<option value="現金">💵 現金</option>`;
+        } else {
+          html += `<option value="">尚無對應帳戶</option>`;
+        }
+        if (selectedAcct && !list.some((a) => a.account_name === selectedAcct) && !(normType === 'cash' && selectedAcct === '現金')) {
+          html += `<option value="${escapeHtml(selectedAcct)}">${getAccountTypeIcon(normType)} ${escapeHtml(selectedAcct)}</option>`;
+        }
+        el.recAddAccountSelect.innerHTML = html;
+        if (selectedAcct) {
+          el.recAddAccountSelect.value = selectedAcct;
+        } else if (list[0]) {
+          el.recAddAccountSelect.value = list[0].account_name;
+        } else if (normType === 'cash') {
+          el.recAddAccountSelect.value = '現金';
+        }
+      }
+
+      function updateRecAddInstallmentUI() {
+        const eligible = el.recAddTypeSelect.value === 'expense' && el.recAddPaySelect.value === 'card';
+        el.recAddInstWrap.classList.toggle('hidden', !eligible);
+        if (!eligible) {
+          el.recAddInstSelect.value = '1';
+          el.recAddInstCustom.value = '';
+          el.recAddInstCustom.classList.add('hidden');
+          el.recAddInstPreview.textContent = '';
+          return;
+        }
+        const isCustom = el.recAddInstSelect.value === 'custom';
+        el.recAddInstCustom.classList.toggle('hidden', !isCustom);
+        const n = isCustom
+          ? Math.floor(Number(el.recAddInstCustom.value))
+          : Math.floor(Number(el.recAddInstSelect.value) || 1);
+        const amt = Number(el.recAddAmountInput.value);
+        if (Number.isFinite(n) && n > 1) {
+          el.recAddInstPreview.textContent = (Number.isFinite(amt) && amt > 0)
+            ? `拆為 ${n} 期信用卡分期（每期約 ${formatMoney(Math.floor(amt / n))}）`
+            : `拆為 ${n} 期信用卡分期`;
+        } else {
+          el.recAddInstPreview.textContent = '';
+        }
+      }
+
+      function openRecAddTxModal() {
+        if (!state.apiUrl || !state.token) {
+          showToast('請先完成後端連線設定', 'error');
+          return;
+        }
+        const acctObj = getSelectedReconcileAccountObj();
+        const payType = acctObj
+          ? (acctObj.type === 'card' ? 'card' : (acctObj.type === 'bank' ? 'bank' : 'cash'))
+          : (state.reconcileAccountType === 'bank' ? 'bank' : (state.reconcileAccountType === 'cash' ? 'cash' : 'card'));
+        const acctName = acctObj ? acctObj.account_name : (payType === 'cash' ? getDefaultCashAccountName() : '');
+        const defaultDate = computeReconcileDefaultAddDate();
+
+        hideInlineError(el.recAddErrorBox);
+        el.recAddTypeSelect.value = 'expense';
+        el.recAddAmountInput.value = '';
+        el.recAddDateInput.value = defaultDate;
+        el.recAddPaySelect.value = payType;
+        populateRecAddAccountOptions(payType, acctName);
+        populateRecAddCategoryOptions('expense');
+        el.recAddInstSelect.value = '1';
+        el.recAddInstCustom.value = '';
+        el.recAddNoteInput.value = '';
+        updateRecAddInstallmentUI();
+
+        const rangeText = (state.reconcileStartDate && state.reconcileEndDate)
+          ? ` · 區間 ${state.reconcileStartDate} ~ ${state.reconcileEndDate}`
+          : '';
+        if (acctName) {
+          el.recAddContextHint.textContent = `預帶帳戶：${getAccountTypeIcon(payType)} ${acctName}${rangeText}`;
+          el.recAddContextHint.classList.remove('hidden');
+        } else {
+          el.recAddContextHint.classList.add('hidden');
+        }
+
+        el.recAddTxModal.classList.remove('hidden');
+        setTimeout(() => {
+          if (el.recAddAmountInput) el.recAddAmountInput.focus();
+        }, 60);
+      }
+
+      function closeRecAddTxModal() {
+        if (state.reconcileAddTxSaving) return;
+        closeCustomSelectMenu();
+        hideInlineError(el.recAddErrorBox);
+        el.recAddTxModal.classList.add('hidden');
+      }
+
+      async function handleRecAddTxSubmit(e) {
+        e.preventDefault();
+        if (state.reconcileAddTxSaving) return;
+
+        const type = el.recAddTypeSelect.value === 'income' ? 'income' : 'expense';
+        const amount = Number(el.recAddAmountInput.value);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showInlineError(el.recAddErrorBox, '請輸入大於 0 的金額');
+          el.recAddAmountInput.focus();
+          return;
+        }
+
+        const date = el.recAddDateInput.value || computeReconcileDefaultAddDate();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          showInlineError(el.recAddErrorBox, '請選擇正確的日期');
+          el.recAddDateInput.focus();
+          return;
+        }
+
+        const payType = el.recAddPaySelect.value;
+        const account = el.recAddAccountSelect.value.trim() || (payType === 'cash' ? getDefaultCashAccountName() : '');
+        if (!account) {
+          showInlineError(el.recAddErrorBox, '請選擇帳戶');
+          return;
+        }
+
+        const category = el.recAddCatSelect.value.trim();
+        if (!category) {
+          showInlineError(el.recAddErrorBox, '請選擇主分類');
+          return;
+        }
+
+        const subcategory = el.recAddSubcatSelect.value === '__custom__'
+          ? el.recAddSubcatCustom.value.trim()
+          : el.recAddSubcatSelect.value.trim();
+        const note = el.recAddNoteInput.value.trim();
+
+        let installments = 1;
+        if (type === 'expense' && payType === 'card') {
+          if (el.recAddInstSelect.value === 'custom') {
+            const customN = Math.floor(Number(el.recAddInstCustom.value));
+            if (!Number.isFinite(customN) || customN < 2 || customN > 60) {
+              showInlineError(el.recAddErrorBox, '自訂分期期數請輸入 2 ～ 60 之間的整數');
+              el.recAddInstCustom.focus();
+              return;
+            }
+            installments = customN;
+          } else {
+            installments = Math.max(Math.floor(Number(el.recAddInstSelect.value) || 1), 1);
+          }
+        }
+
+        // 現金與銀行轉帳送出後端皆維持 payment_method: "cash"，僅靠 account 區分現金／銀行帳戶
+        const backendPaymentMethod = payType === 'card' ? 'card' : 'cash';
+        const clientId = generateClientId();
+
+        state.reconcileAddTxSaving = true;
+        hideInlineError(el.recAddErrorBox);
+        el.saveRecAddBtn.disabled = true;
+        el.cancelRecAddBtn.disabled = true;
+        el.saveRecAddBtn.textContent = '儲存中...';
+
+        try {
+          const result = await postGasAction({
+            token: state.token,
+            action: 'add',
+            client_id: clientId,
+            date,
+            type,
+            category,
+            subcategory,
+            amount,
+            note,
+            payment_method: backendPaymentMethod,
+            account,
+            installments
+          });
+          if (!result || result.ok !== true) {
+            throw new Error(`[add] ${(result && result.error) || '後端未確認寫入成功'}`);
+          }
+
+          recordLastSyncSuccess();
+
+          // 清除受影響月份快取，確保對帳與收支明細重抓最新試算表資料
+          if (installments > 1) {
+            state.drawerMonthCache = {};
+          } else {
+            const addedYm = date.slice(0, 7);
+            if (state.drawerMonthCache && addedYm) {
+              delete state.drawerMonthCache[addedYm];
+            }
+          }
+
+          state.reconcileAddTxSaving = false;
+          closeRecAddTxModal();
+
+          const writtenCount = Number(result.count) || installments;
+          showToast(
+            writtenCount > 1 ? `已新增 ${writtenCount} 期分期並同步對帳` : '已新增帳務並同步對帳',
+            'success'
+          );
+
+          await fetchMonthRecords(state.currentMonth);
+          await loadReconcileRecords(true);
+        } catch (err) {
+          console.error('GAS POST reconcile add tx error:', err);
+          const msg = err.message || '[add] 新增帳務失敗';
+          showInlineError(el.recAddErrorBox, msg);
+          showToast(msg, 'error');
+        } finally {
+          state.reconcileAddTxSaving = false;
+          el.saveRecAddBtn.disabled = false;
+          el.cancelRecAddBtn.disabled = false;
+          el.saveRecAddBtn.textContent = '新增帳務';
+        }
+      }
+
       // Recurring Rule Modal Helpers
       function populateRuleCategoryOptions(type, selectedCat = '') {
         const list = CATEGORIES[type] || CATEGORIES.expense;
@@ -11144,6 +11556,7 @@
           if (e.key !== 'Escape') return;
           if (isCustomSelectOpen()) { closeCustomSelectMenu(); return; }
           if (!el.instRedistModal.classList.contains('hidden')) closeInstRedistModal();
+          else if (!el.recAddTxModal.classList.contains('hidden')) closeRecAddTxModal();
           else if (!el.unmarkPaidModal.classList.contains('hidden')) closeUnmarkPaidModal();
           else if (!el.ruleModal.classList.contains('hidden')) closeRuleModal();
           else if (!el.accountModal.classList.contains('hidden')) closeAccountModal();
@@ -11590,6 +12003,41 @@
           state.reconcileCheckedIds.clear();
           renderReconcileTab();
         });
+
+        el.recAddTxBtn.addEventListener('click', openRecAddTxModal);
+        el.closeRecAddModalBtn.addEventListener('click', closeRecAddTxModal);
+        el.cancelRecAddBtn.addEventListener('click', closeRecAddTxModal);
+        el.recAddTxModal.addEventListener('click', (e) => {
+          if (e.target === el.recAddTxModal) closeRecAddTxModal();
+        });
+        el.recAddDateInput.addEventListener('click', () => openNativeDatePicker(el.recAddDateInput));
+        el.recAddDateTodayBtn.addEventListener('click', () => {
+          el.recAddDateInput.value = getTodayDate();
+        });
+        el.recAddTypeSelect.addEventListener('change', () => {
+          populateRecAddCategoryOptions(el.recAddTypeSelect.value);
+          updateRecAddInstallmentUI();
+        });
+        el.recAddCatSelect.addEventListener('change', () => {
+          populateRecAddSubcatOptions(el.recAddTypeSelect.value, el.recAddCatSelect.value);
+        });
+        el.recAddSubcatSelect.addEventListener('change', () => {
+          const isCustom = el.recAddSubcatSelect.value === '__custom__';
+          el.recAddSubcatCustomWrap.classList.toggle('hidden', !isCustom);
+          if (isCustom) {
+            el.recAddSubcatCustom.focus();
+          } else {
+            el.recAddSubcatCustom.value = '';
+          }
+        });
+        el.recAddPaySelect.addEventListener('change', () => {
+          populateRecAddAccountOptions(el.recAddPaySelect.value);
+          updateRecAddInstallmentUI();
+        });
+        el.recAddInstSelect.addEventListener('change', updateRecAddInstallmentUI);
+        el.recAddInstCustom.addEventListener('input', updateRecAddInstallmentUI);
+        el.recAddAmountInput.addEventListener('input', updateRecAddInstallmentUI);
+        el.recAddTxForm.addEventListener('submit', handleRecAddTxSubmit);
 
         el.recListContainer.addEventListener('click', (e) => {
           const editBtn = e.target.closest('[data-rec-edit-id]');
