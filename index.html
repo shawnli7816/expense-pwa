@@ -8878,7 +8878,7 @@
             const fromCard = normalizeBillingCycle(
               cardInGrp.billing_cycle,
               cardInGrp.statement_day || acc.statement_day,
-              cardInGrp.payment_due_day || acc.payment_due_day
+              cardInGrp.payment_day || cardInGrp.payment_due_day || acc.payment_day || acc.payment_due_day
             );
             if (fromCard && fromCard.start_date && fromCard.end_date) return fromCard;
           }
