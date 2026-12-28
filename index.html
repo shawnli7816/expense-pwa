@@ -9053,6 +9053,7 @@
         const url = new URL(state.apiUrl);
         url.searchParams.set('token', state.token);
         url.searchParams.set('month', ym);
+        url.searchParams.set('skip_recurring', '1');
         const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
         const text = await res.text();
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
