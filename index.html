@@ -3092,6 +3092,21 @@
       animation: sheetUp 0.2s ease-out;
     }
 
+    #rec-add-tx-modal.modal-backdrop {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #rec-add-tx-modal .modal-sheet {
+      max-height: 90vh;
+      max-height: 90dvh;
+      overflow-y: auto;
+      border-radius: 20px;
+      padding: 18px;
+    }
+
     @keyframes sheetUp {
       from { transform: translateY(18px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
