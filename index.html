@@ -3092,14 +3092,16 @@
       animation: sheetUp 0.2s ease-out;
     }
 
-    #rec-add-tx-modal.modal-backdrop {
+    #rec-add-tx-modal.modal-backdrop,
+    #rule-modal.modal-backdrop {
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
 
-    #rec-add-tx-modal .modal-sheet {
+    #rec-add-tx-modal .modal-sheet,
+    #rule-modal .modal-sheet {
       max-height: 90vh;
       max-height: 90dvh;
       overflow-y: auto;
@@ -4234,10 +4236,13 @@
             <select id="rule-cat-select" class="select-input"></select>
           </div>
           <div class="input-group">
-            <label class="field-label" for="rule-subcat-input">細分項（可選或自訂）</label>
-            <input id="rule-subcat-input" class="text-input" type="text" maxlength="20" list="rule-subcat-list" placeholder="例如：手機網路、房租" style="height:40px;">
-            <datalist id="rule-subcat-list"></datalist>
+            <label class="field-label" for="rule-subcat-select">細分項（選填）</label>
+            <select id="rule-subcat-select" class="select-input"></select>
           </div>
+        </div>
+
+        <div id="rule-subcat-custom-wrap" class="input-group hidden">
+          <input id="rule-subcat-custom" class="text-input" type="text" maxlength="20" placeholder="輸入自訂細分項" style="height:40px;">
         </div>
 
         <div class="form-2col">
@@ -4868,8 +4873,9 @@
         ruleNextDate: document.getElementById('rule-next-date'),
         ruleDateTodayBtn: document.getElementById('rule-date-today-btn'),
         ruleCatSelect: document.getElementById('rule-cat-select'),
-        ruleSubcatInput: document.getElementById('rule-subcat-input'),
-        ruleSubcatList: document.getElementById('rule-subcat-list'),
+        ruleSubcatSelect: document.getElementById('rule-subcat-select'),
+        ruleSubcatCustomWrap: document.getElementById('rule-subcat-custom-wrap'),
+        ruleSubcatCustom: document.getElementById('rule-subcat-custom'),
         rulePaySelect: document.getElementById('rule-pay-select'),
         ruleAccountSelect: document.getElementById('rule-account-select'),
         ruleInstallmentWrap: document.getElementById('rule-installment-wrap'),
@@ -10703,7 +10709,7 @@
       }
 
       // Recurring Rule Modal Helpers
-      function populateRuleCategoryOptions(type, selectedCat = '') {
+      function populateRuleCategoryOptions(type, selectedCat = '', selectedSub = '') {
         const list = CATEGORIES[type] || CATEGORIES.expense;
         let html = list.map((c) => `<option value="${escapeHtml(c.name)}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
         if (selectedCat && !list.some((c) => c.name === selectedCat)) {
@@ -10711,15 +10717,27 @@
         }
         el.ruleCatSelect.innerHTML = html;
         el.ruleCatSelect.value = selectedCat || list[0].name;
-        populateRuleSubcatSuggestions();
+        populateRuleSubcatOptions(type, el.ruleCatSelect.value, selectedSub);
       }
 
-      function populateRuleSubcatSuggestions() {
-        const type = el.ruleTypeSelect.value;
-        const cat = el.ruleCatSelect.value;
-        const def = getCategoryDef(cat, type);
+      function populateRuleSubcatOptions(type, category, selectedSub = '') {
+        const t = type || el.ruleTypeSelect.value;
+        const cat = category || el.ruleCatSelect.value;
+        const def = getCategoryDef(cat, t);
         const subs = def && Array.isArray(def.subs) ? def.subs : [];
-        el.ruleSubcatList.innerHTML = subs.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('');
+        const trimmedSub = String(selectedSub || '').trim();
+        let html = `<option value="">不選</option>`;
+        for (const s of subs) {
+          html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+        }
+        if (trimmedSub && !subs.includes(trimmedSub)) {
+          html += `<option value="${escapeHtml(trimmedSub)}">${escapeHtml(trimmedSub)}</option>`;
+        }
+        html += `<option value="__custom__">＋ 自訂細分項...</option>`;
+        el.ruleSubcatSelect.innerHTML = html;
+        el.ruleSubcatSelect.value = trimmedSub || '';
+        el.ruleSubcatCustomWrap.classList.add('hidden');
+        el.ruleSubcatCustom.value = '';
       }
 
       function populateRuleAccountOptions(payMethod, selectedAcct = '') {
@@ -10808,8 +10826,7 @@
           el.ruleIntervalInput.value = rule.interval;
           el.ruleNextDate.value = initialDate;
           el.ruleNextDate.dataset.origDate = initialDate;
-          populateRuleCategoryOptions(rule.type, rule.category);
-          el.ruleSubcatInput.value = rule.subcategory || '';
+          populateRuleCategoryOptions(rule.type, rule.category, rule.subcategory || '');
           const pay = isCardPayment(rule.payment_method) ? 'card' : 'cash';
           el.rulePaySelect.value = pay;
           populateRuleAccountOptions(pay, rule.account);
@@ -10827,8 +10844,7 @@
           el.ruleIntervalInput.value = '1';
           el.ruleNextDate.value = today;
           el.ruleNextDate.dataset.origDate = '';
-          populateRuleCategoryOptions('expense', '帳單');
-          el.ruleSubcatInput.value = '';
+          populateRuleCategoryOptions('expense', '帳單', '');
           el.rulePaySelect.value = 'cash';
           populateRuleAccountOptions('cash', '');
           setRuleInstallmentInputs(1);
@@ -10840,6 +10856,7 @@
       }
 
       function closeRuleModal() {
+        closeCustomSelectMenu();
         state.editingRuleOriginal = null;
         el.ruleModal.classList.add('hidden');
       }
@@ -12141,7 +12158,18 @@
         el.ruleFreqSelect.addEventListener('change', () => {
           updateRuleInstallmentUI({ resetIfHidden: true });
         });
-        el.ruleCatSelect.addEventListener('change', populateRuleSubcatSuggestions);
+        el.ruleCatSelect.addEventListener('change', () => {
+          populateRuleSubcatOptions(el.ruleTypeSelect.value, el.ruleCatSelect.value);
+        });
+        el.ruleSubcatSelect.addEventListener('change', () => {
+          const isCustom = el.ruleSubcatSelect.value === '__custom__';
+          el.ruleSubcatCustomWrap.classList.toggle('hidden', !isCustom);
+          if (isCustom) {
+            el.ruleSubcatCustom.focus();
+          } else {
+            el.ruleSubcatCustom.value = '';
+          }
+        });
         el.rulePaySelect.addEventListener('change', () => {
           populateRuleAccountOptions(el.rulePaySelect.value);
           updateRuleInstallmentUI({ resetIfHidden: true });
@@ -12234,7 +12262,9 @@
             next_run_date: nextRunDate,
             type: el.ruleTypeSelect.value,
             category,
-            subcategory: el.ruleSubcatInput.value.trim(),
+            subcategory: el.ruleSubcatSelect.value === '__custom__'
+              ? el.ruleSubcatCustom.value.trim()
+              : el.ruleSubcatSelect.value.trim(),
             amount,
             payment_method: el.rulePaySelect.value,
             account: el.ruleAccountSelect.value.trim(),
