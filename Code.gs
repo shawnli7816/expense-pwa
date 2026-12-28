@@ -8,10 +8,11 @@
  *    tx_kind, transfer_to, subcategory, rule_id, first_installment_date,
  *    reconciled, reconciled_at, period_label, deferred_billing_cycle,
  *    client_id
- * 2. Accounts (9 欄，既有前 7 欄維持不變，後方補齊期初調整與排序欄)：
+ * 2. Accounts (11 欄，既有欄位維持不變，最右側自動補齊 include_in_total、account_note)：
  *    account_name, type (bank / cash / card), initial_balance,
  *    bank_name, credit_limit, statement_day, payment_day,
- *    opening_adjustment, sort_order
+ *    opening_adjustment, sort_order,
+ *    include_in_total（TRUE/FALSE，空白＝尚未設定，視為計入）、account_note（帳戶註記，最多 40 字）
  * 3. ReconcileState (13 欄，首次執行自動建立)：
  *    state_key, account_id, account_type, account_name, period_key,
  *    actual_amount, paid_flag, paid_at, paid_amount, payment_tx_id,
@@ -67,7 +68,9 @@ const ACCOUNT_HEADERS = [
   'statement_day',
   'payment_day',
   'opening_adjustment',
-  'sort_order'
+  'sort_order',
+  'include_in_total',
+  'account_note'
 ];
 
 const RECONCILE_STATE_HEADERS = [
@@ -392,6 +395,22 @@ function getHeaderMap_(headerRow, defaultHeaders, aliasMap) {
     map[name] = found !== -1 ? found : idx;
   });
   return map;
+}
+
+// include_in_total：空白 → null（尚未設定，前端沿用本機設定）；FALSE/0/否/N → false；其餘 → true
+function parseIncludeInTotal_(val) {
+  if (val === '' || val === null || val === undefined) return null;
+  if (val === false || val === 0) return false;
+  if (val === true || val === 1) return true;
+  const s = String(val).trim().toLowerCase();
+  if (s === '') return null;
+  if (s === 'false' || s === '0' || s === 'no' || s === 'n' || s === '否' || s === '不計入') return false;
+  return true;
+}
+
+function normalizeAccountNote_(val) {
+  if (val === null || val === undefined) return '';
+  return String(val).trim().slice(0, 40);
 }
 
 function getMaxColWidth_(headerMap, minLength) {
@@ -972,6 +991,8 @@ function doGet(e) {
       const sortOrder = (rawSortOrder !== '' && rawSortOrder !== null && rawSortOrder !== undefined && isFinite(Number(rawSortOrder)))
         ? Number(rawSortOrder)
         : null;
+      const includeInTotal = parseIncludeInTotal_(row[accMap.include_in_total]);
+      const accountNote = normalizeAccountNote_(row[accMap.account_note]);
 
       rawAccounts.push({
         account_name: name,
@@ -983,6 +1004,8 @@ function doGet(e) {
         statement_day: statementDay,
         payment_day: paymentDay,
         sort_order: sortOrder,
+        include_in_total: includeInTotal,
+        account_note: accountNote,
         _rowIndex: i
       });
 
@@ -1205,6 +1228,8 @@ function doGet(e) {
         payment_day: acc.payment_day,
         payment_due_day: acc.payment_day,
         sort_order: acc.sort_order,
+        include_in_total: acc.include_in_total,
+        account_note: acc.account_note,
         total_income: round2_(stats.income),
         total_expense: round2_(stats.expense),
         transfer_in: round2_(stats.transfer_in),
@@ -1756,6 +1781,12 @@ function doPost(e) {
         && isFinite(Number(body.sort_order));
       const finalSortOrder = hasSortOrderField ? Number(body.sort_order) : existingSortOrder;
 
+      // 帳戶層級「計入總資產／統計」與「帳戶註記」：僅在前端有帶欄位時才覆寫（舊版前端不帶則保留原值）
+      const hasIncludeField = Object.prototype.hasOwnProperty.call(body, 'include_in_total');
+      const hasNoteField = Object.prototype.hasOwnProperty.call(body, 'account_note');
+      const finalIncludeInTotal = hasIncludeField ? (parseIncludeInTotal_(body.include_in_total) !== false) : true;
+      const finalAccountNote = hasNoteField ? normalizeAccountNote_(body.account_note) : '';
+
       if (existingRowNum !== -1) {
         const accRowWidth = Math.max(getMaxColWidth_(accMap, ACCOUNT_HEADERS.length), paymentDayCol + 1, accHeaderRow.length);
         const updatedAccRow = (accValues[existingRowNum - 1] || []).slice(0, accRowWidth);
@@ -1770,6 +1801,12 @@ function doPost(e) {
         updatedAccRow[accMap.opening_adjustment] = openingAdjustment;
         if (hasSortOrderField) {
           updatedAccRow[accMap.sort_order] = finalSortOrder;
+        }
+        if (hasIncludeField) {
+          updatedAccRow[accMap.include_in_total] = finalIncludeInTotal;
+        }
+        if (hasNoteField) {
+          updatedAccRow[accMap.account_note] = finalAccountNote;
         }
         accountsSheet.getRange(existingRowNum, 1, 1, accRowWidth).setValues([updatedAccRow]);
 
@@ -1818,6 +1855,8 @@ function doPost(e) {
         newRow[paymentDayCol] = paymentDay;
         newRow[accMap.opening_adjustment] = openingAdjustment;
         newRow[accMap.sort_order] = finalSortOrder;
+        newRow[accMap.include_in_total] = finalIncludeInTotal;
+        newRow[accMap.account_note] = finalAccountNote;
         accountsSheet.appendRow(newRow);
       }
 
@@ -1833,7 +1872,9 @@ function doPost(e) {
         statement_day: statementDay,
         payment_day: paymentDay,
         payment_due_day: paymentDay,
-        sort_order: finalSortOrder === '' ? null : Number(finalSortOrder)
+        sort_order: finalSortOrder === '' ? null : Number(finalSortOrder),
+        include_in_total: hasIncludeField ? finalIncludeInTotal : undefined,
+        account_note: hasNoteField ? finalAccountNote : undefined
       });
     }
 
