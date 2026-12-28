@@ -9269,7 +9269,6 @@
         renderTransactionList();
 
         el.txFormCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.txAmount.focus();
       }
 
       function resetFormToAddMode(resetDate = true) {
@@ -11385,9 +11384,6 @@
         }
 
         el.recAddTxModal.classList.remove('hidden');
-        setTimeout(() => {
-          if (el.recAddAmountInput) el.recAddAmountInput.focus();
-        }, 60);
       }
 
       function closeRecAddTxModal() {
@@ -11658,7 +11654,6 @@
           setRuleEnabledSwitch(true);
         }
         el.ruleModal.classList.remove('hidden');
-        el.ruleAmountInput.focus();
       }
 
       function closeRuleModal() {
@@ -11813,7 +11808,6 @@
         if (existing) fillAccountForm(existing);
         else resetAccountForm(defaultNewType);
         el.accountModal.classList.remove('hidden');
-        el.acctNameInput.focus();
       }
 
       async function executeDeleteAccount() {
@@ -12514,7 +12508,6 @@
           updateEntryTypeUI();
           updateTransferModeUI();
           el.txFormCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.txAmount.focus();
         });
         el.drawerAddCardBtn.addEventListener('click', () => openAccountModal('', 'card'));
 
@@ -12859,9 +12852,6 @@
           if (!stateKey) return;
           state.reconcilePayOverrideKey = state.reconcilePayOverrideKey === stateKey ? '' : stateKey;
           renderReconcileTab();
-          if (state.reconcilePayOverrideKey && el.recPayAmount) {
-            el.recPayAmount.focus();
-          }
         });
         el.recPayUnmarkBtn.addEventListener('click', openUnmarkPaidModal);
 
@@ -13406,7 +13396,6 @@
 
         el.acctNewModeBtn.addEventListener('click', () => {
           resetAccountForm('bank');
-          el.acctNameInput.focus();
         });
 
         el.acctMgrList.addEventListener('click', (e) => {
