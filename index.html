@@ -4731,6 +4731,8 @@
         drawerMonthCache: {}, // { [YYYY-MM]: Array<Record> }
         drawerChartLoading: false,
         drawerRecordsLoading: false,
+        drawerChartLoadSeq: 0,
+        drawerRecordsLoadSeq: 0,
         recordsSortDir: 'desc',   // 'desc' (新→舊) | 'asc' (舊→新)
         reconcileSortDir: 'desc', // 'desc' (新→舊) | 'asc' (舊→新)
         quickAcctEditDailyId: '',
@@ -5351,26 +5353,45 @@
         }
       }
 
+      const drawerMonthInFlight = new Map();
+
       async function ensureDrawerMonthLoaded(ym, targetTab = 'chart', { force = false } = {}) {
         const targetYm = ym || state.currentMonth;
+        const seqKey = targetTab === 'records' ? 'drawerRecordsLoadSeq' : 'drawerChartLoadSeq';
+        const reqSeq = ++state[seqKey];
         updateDrawerMonthBarsUI();
 
         if (!force && targetYm === state.currentMonth) {
           state.drawerMonthCache[targetYm] = [...state.records];
-          if (targetTab === 'chart') renderExpensePieChart();
-          else if (targetTab === 'records') renderTransactionList();
+          if (targetTab === 'chart') {
+            state.drawerChartLoading = false;
+            renderExpensePieChart();
+          } else if (targetTab === 'records') {
+            state.drawerRecordsLoading = false;
+            renderTransactionList();
+          }
           return;
         }
 
         if (!force && Array.isArray(state.drawerMonthCache[targetYm])) {
-          if (targetTab === 'chart') renderExpensePieChart();
-          else if (targetTab === 'records') renderTransactionList();
+          if (targetTab === 'chart') {
+            state.drawerChartLoading = false;
+            renderExpensePieChart();
+          } else if (targetTab === 'records') {
+            state.drawerRecordsLoading = false;
+            renderTransactionList();
+          }
           return;
         }
 
         if (!state.apiUrl || !state.token) {
-          if (targetTab === 'chart') renderExpensePieChart();
-          else if (targetTab === 'records') renderTransactionList();
+          if (targetTab === 'chart') {
+            state.drawerChartLoading = false;
+            renderExpensePieChart();
+          } else if (targetTab === 'records') {
+            state.drawerRecordsLoading = false;
+            renderTransactionList();
+          }
           return;
         }
 
@@ -5383,8 +5404,13 @@
             cachedMonthEntry.records.map(normalizeRecord),
             targetYm
           );
-          if (targetTab === 'chart') renderExpensePieChart();
-          else if (targetTab === 'records') renderTransactionList();
+          if (targetTab === 'chart') {
+            state.drawerChartLoading = false;
+            renderExpensePieChart();
+          } else if (targetTab === 'records') {
+            state.drawerRecordsLoading = false;
+            renderTransactionList();
+          }
         } else {
           if (targetTab === 'chart') {
             state.drawerChartLoading = true;
@@ -5396,30 +5422,69 @@
         }
 
         try {
-          const url = new URL(state.apiUrl);
-          url.searchParams.set('token', state.token);
-          url.searchParams.set('month', targetYm);
-          const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
-          const text = await res.text();
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const json = JSON.parse(text);
-          const { rawRecords, rawGroups } = parseGasPayload(json);
-          const normalized = rawRecords.map(normalizeRecord);
-          saveMonthRecordsOnlyToLocalCache(targetYm, normalized, rawGroups);
-          state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(normalized, targetYm);
-          if (rawGroups && typeof rawGroups === 'object') {
-            state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
+          const existingInFlight = drawerMonthInFlight.get(targetYm);
+          let fetchPromise;
+          if (existingInFlight && (!force || existingInFlight.force)) {
+            fetchPromise = existingInFlight.promise;
+          } else {
+            const bypassHttpCache = Boolean(force || !hasDiskCache);
+            fetchPromise = (async () => {
+              const url = new URL(state.apiUrl);
+              url.searchParams.set('token', state.token);
+              url.searchParams.set('month', targetYm);
+              url.searchParams.set('skip_recurring', '1');
+              if (bypassHttpCache) {
+                url.searchParams.set('_ts', String(Date.now()));
+              }
+              const res = await fetch(url.toString(), {
+                method: 'GET',
+                cache: bypassHttpCache ? 'no-store' : 'default',
+                redirect: 'follow'
+              });
+              const text = await res.text();
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              let json;
+              try {
+                json = JSON.parse(text);
+              } catch {
+                const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+                throw new Error(`後端回應非 JSON（${snippet || '無法解析'}）`);
+              }
+              const { rawRecords, rawGroups } = parseGasPayload(json);
+              const normalized = rawRecords.map(normalizeRecord);
+              saveMonthRecordsOnlyToLocalCache(targetYm, normalized, rawGroups);
+              state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(normalized, targetYm);
+              if (rawGroups && typeof rawGroups === 'object') {
+                state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
+              }
+            })();
+            const entry = { promise: fetchPromise, force: Boolean(force) };
+            drawerMonthInFlight.set(targetYm, entry);
+            fetchPromise.finally(() => {
+              if (drawerMonthInFlight.get(targetYm) === entry) {
+                drawerMonthInFlight.delete(targetYm);
+              }
+            });
           }
+
+          await fetchPromise;
         } catch (err) {
           console.error(`Drawer month load error (${targetYm}):`, err);
-          if (!hasDiskCache) {
+          if (reqSeq === state[seqKey] && !hasDiskCache) {
             showToast(`[GET ${targetYm}] ${err.message || '載入該月資料失敗'}`, 'error');
           }
         } finally {
-          if (targetTab === 'chart') state.drawerChartLoading = false;
-          else if (targetTab === 'records') state.drawerRecordsLoading = false;
-          if (state.drawerChartMonth === targetYm) renderExpensePieChart();
-          if (state.drawerRecordsMonth === targetYm) renderTransactionList();
+          const isLatest = reqSeq === state[seqKey];
+          if (isLatest) {
+            if (targetTab === 'chart') state.drawerChartLoading = false;
+            else if (targetTab === 'records') state.drawerRecordsLoading = false;
+          }
+          if (state.drawerChartMonth === targetYm && !state.drawerChartLoading) {
+            renderExpensePieChart();
+          }
+          if (state.drawerRecordsMonth === targetYm && !state.drawerRecordsLoading) {
+            renderTransactionList();
+          }
         }
       }
 
@@ -7593,6 +7658,11 @@
               await loadReconcileRecords(true);
             } else {
               state.reconcileRecords = null;
+            }
+            if (state.activeDrawerTab === 'chart' && state.drawerChartMonth && state.drawerChartMonth !== state.currentMonth) {
+              await ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart', { force: true });
+            } else if (state.activeDrawerTab === 'records' && state.drawerRecordsMonth && state.drawerRecordsMonth !== state.currentMonth) {
+              await ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records', { force: true });
             }
           } else {
             // 同步失敗時還原先前快取，避免遺失本機顯示狀態
@@ -11605,7 +11675,11 @@
           if (prevDrawerRecordsMonth && prevDrawerRecordsMonth !== state.currentMonth) {
             await ensureDrawerMonthLoaded(prevDrawerRecordsMonth, 'records', { force: true });
           }
-          if (prevDrawerChartMonth && prevDrawerChartMonth !== state.currentMonth) {
+          if (
+            prevDrawerChartMonth &&
+            prevDrawerChartMonth !== state.currentMonth &&
+            prevDrawerChartMonth !== prevDrawerRecordsMonth
+          ) {
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
@@ -11731,7 +11805,11 @@
           if (prevDrawerRecordsMonth && prevDrawerRecordsMonth !== state.currentMonth) {
             await ensureDrawerMonthLoaded(prevDrawerRecordsMonth, 'records', { force: true });
           }
-          if (prevDrawerChartMonth && prevDrawerChartMonth !== state.currentMonth) {
+          if (
+            prevDrawerChartMonth &&
+            prevDrawerChartMonth !== state.currentMonth &&
+            prevDrawerChartMonth !== prevDrawerRecordsMonth
+          ) {
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
