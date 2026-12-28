@@ -6382,16 +6382,14 @@
 
       function mergeServerReconcileStates(rawList) {
         if (!Array.isArray(rawList)) return;
-        const nextMap = { ...(state.reconcileStatesByKey || {}) };
+        const nextMap = {};
         for (const raw of rawList) {
           const entry = normalizeReconcileStateEntry(raw);
           if (!entry) continue;
-          const existing = nextMap[entry.state_key];
-          if (!existing || !existing.updated_at || !entry.updated_at || entry.updated_at >= existing.updated_at) {
-            nextMap[entry.state_key] = entry;
-          }
+          nextMap[entry.state_key] = entry;
         }
         state.reconcileStatesByKey = nextMap;
+        state.reconcilePayOverrideKey = '';
         persistReconcileStatesLocal();
       }
 
@@ -7542,11 +7540,18 @@
             await flushPendingTxQueue({ manual: false, skipPostRefresh: true });
           }
 
+          const shouldReloadReconcile = state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords);
+          state.drawerMonthCache = {};
+
           // 第二步：強制略過本機快取，向 /exec 發出 GET 拉取最新餘額與當月明細並覆蓋畫面與 localStorage 快取
           const fetchOk = await fetchMonthRecords(state.currentMonth, { silent: false, forceRefresh: true });
 
-          if (fetchOk && (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords))) {
-            await loadReconcileRecords(true);
+          if (fetchOk) {
+            if (shouldReloadReconcile) {
+              await loadReconcileRecords(true);
+            } else {
+              state.reconcileRecords = null;
+            }
           }
 
           renderPendingSyncBanner();
@@ -7646,6 +7651,7 @@
 
           if (Array.isArray(rawReconcileStates)) {
             mergeServerReconcileStates(rawReconcileStates);
+            restoreReconcileStateForCurrentPeriod({ preserveFocusedInput: true });
           }
 
           applyEffectiveStateFromBaseline();
@@ -9397,7 +9403,8 @@
         url.searchParams.set('token', state.token);
         url.searchParams.set('month', ym);
         url.searchParams.set('skip_recurring', '1');
-        const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
+        url.searchParams.set('_ts', String(Date.now()));
+        const res = await fetch(url.toString(), { method: 'GET', cache: 'no-store', redirect: 'follow' });
         const text = await res.text();
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = JSON.parse(text);
