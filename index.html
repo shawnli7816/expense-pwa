@@ -9927,15 +9927,20 @@
           badgeText = `部分已繳 ${formatMoney(totalPaidAmount)}`;
         }
 
+        const linkedPaidTx = (isStatePaid && stateTxId)
+          ? findRecordAcrossLoadedMonths(stateTxId)
+          : null;
         const latestPaidAt = (isStatePaid && periodState && periodState.paid_at)
           ? periodState.paid_at
-          : (latestTransferRec ? latestTransferRec.date : '');
+          : ((linkedPaidTx && linkedPaidTx.date) || (latestTransferRec ? latestTransferRec.date : ''));
         const latestPaidAmount = statePaidAmt > 0
           ? statePaidAmt
-          : (latestTransferRec ? Number(latestTransferRec.amount) || 0 : totalPaidAmount);
+          : ((linkedPaidTx && Number(linkedPaidTx.amount) > 0)
+            ? Number(linkedPaidTx.amount)
+            : (latestTransferRec ? Number(latestTransferRec.amount) || 0 : totalPaidAmount));
         const latestPaidFrom = (isStatePaid && periodState && periodState.paid_from_account)
           ? periodState.paid_from_account
-          : (latestTransferRec ? latestTransferRec.account : '');
+          : ((linkedPaidTx && linkedPaidTx.account) || (latestTransferRec ? latestTransferRec.account : ''));
 
         return {
           status,
@@ -9967,12 +9972,21 @@
         const isPaid = payStatus.isStatePaid;
         const isRepayOverride = isPaid && state.reconcilePayOverrideKey === stateKey;
 
-        el.recPayCardBox.classList.toggle('is-paid', payStatus.status === 'paid' && !isRepayOverride);
-        el.recPayCardBox.classList.toggle('is-partial', payStatus.status === 'partial' && !isRepayOverride);
+        const hasPaidRecord = isPaid || payStatus.totalPaidAmount > 0;
+        el.recPayCardBox.classList.toggle('is-paid', hasPaidRecord && !isRepayOverride);
+        el.recPayCardBox.classList.remove('is-partial');
 
         if (el.recPayHeaderStatus) {
-          el.recPayHeaderStatus.className = `rec-pay-status-badge ${payStatus.badgeClass} tabular`;
-          el.recPayHeaderStatus.textContent = payStatus.badgeText;
+          if (hasPaidRecord) {
+            const headerParts = [];
+            if (payStatus.latestPaidAt) headerParts.push(payStatus.latestPaidAt);
+            if (payStatus.latestPaidFrom) headerParts.push(payStatus.latestPaidFrom);
+            el.recPayHeaderStatus.className = 'rec-pay-status-badge is-paid tabular';
+            el.recPayHeaderStatus.textContent = headerParts.length > 0 ? headerParts.join(' · ') : '✓ 已繳費';
+          } else {
+            el.recPayHeaderStatus.className = 'rec-pay-status-badge is-unpaid tabular';
+            el.recPayHeaderStatus.textContent = '未繳費';
+          }
         }
         if (el.recPayCardToggle && el.recPayCardBody) {
           const isOpen = Boolean(state.reconcilePayBoxOpen);
