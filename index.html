@@ -4765,6 +4765,7 @@
         reconcileRecords: null,
         reconcileCheckedIds: new Set(),
         reconcileLoading: false,
+        reconcileLoadSeq: 0,
         reconcileSubmitting: false,
         reconcileDeferringId: '',
         reconcilePaySubmitting: false,
@@ -5330,6 +5331,24 @@
           return state.drawerMonthCache[targetYm].filter((r) => !r.date || r.date.startsWith(targetYm));
         }
         return null;
+      }
+
+      function invalidateDrawerMonthCache(months = null) {
+        if (!state.drawerMonthCache || typeof state.drawerMonthCache !== 'object') {
+          state.drawerMonthCache = {};
+          return;
+        }
+        if (months === null || months === 'all') {
+          state.drawerMonthCache = {};
+          return;
+        }
+        const list = Array.isArray(months) ? months : [months];
+        for (const item of list) {
+          const ym = String(item || '').slice(0, 7);
+          if (/^\d{4}-\d{2}$/.test(ym)) {
+            delete state.drawerMonthCache[ym];
+          }
+        }
       }
 
       async function ensureDrawerMonthLoaded(ym, targetTab = 'chart', { force = false } = {}) {
@@ -7458,6 +7477,8 @@
           renderPendingSyncBanner();
           let syncedAny = false;
           let failedAny = false;
+          let syncedAllMonths = false;
+          const syncedMonths = new Set();
 
           try {
             // 依序送出佇列，並透過 inFlightClientIds 嚴格禁止同一 client_id 併發重送
@@ -7479,6 +7500,12 @@
                 };
                 const res = await postGasAction(postBody, { timeoutMs: 25000 });
                 if (res && res.ok === true) {
+                  if (Number(item.payload && item.payload.installments) > 1) {
+                    syncedAllMonths = true;
+                  } else if (item.payload && item.payload.date) {
+                    const ym = String(item.payload.date).slice(0, 7);
+                    if (/^\d{4}-\d{2}$/.test(ym)) syncedMonths.add(ym);
+                  }
                   state.pendingTxQueue = state.pendingTxQueue.filter((q) => q.client_id !== cid);
                   persistPendingTxQueue();
                   recordLastSyncSuccess();
@@ -7512,12 +7539,17 @@
 
           if (!skipPostRefresh) {
             if (syncedAny) {
+              if (syncedAllMonths) {
+                invalidateDrawerMonthCache('all');
+              } else if (syncedMonths.size > 0) {
+                invalidateDrawerMonthCache(Array.from(syncedMonths));
+              }
               if (manual && !failedAny) {
                 showToast('待同步紀錄已全部完成寫入', 'success');
               }
               await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
               if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
-                await loadReconcileRecords(true);
+                await loadReconcileRecords(false);
               }
             } else if (failedAny && manual) {
               showToast('部分紀錄尚未同步成功，已保留於待同步佇列', 'error');
@@ -9583,11 +9615,12 @@
         hideInlineError(el.recErrorBox);
         restoreReconcileStateForCurrentPeriod();
         renderReconcileTab();
-        loadReconcileRecords(true);
+        loadReconcileRecords(false);
       }
 
       async function loadReconcileRecords(forceFetch = false) {
         if (!state.apiUrl || !state.token) return;
+        const reqSeq = ++state.reconcileLoadSeq;
         const acctObj = getSelectedReconcileAccountObj();
         const start = state.reconcileStartDate;
         const end = state.reconcileEndDate;
@@ -9595,7 +9628,7 @@
         const monthSet = new Set();
 
         if (isPastYear) {
-          // 「近一年」模式：並行載入近 12 個月（含當月）與已快取月份
+          // 「近一年」模式：平行補抓缺少快取的月份
           const pastYear = getPastYearDateBounds();
           for (const ym of listMonthsInRange(pastYear.start, pastYear.end)) {
             monthSet.add(ym);
@@ -9604,67 +9637,99 @@
             if (/^\d{4}-\d{2}$/.test(cachedYm)) monthSet.add(cachedYm);
           }
         } else {
+          // 只針對目前區間涵蓋月份載入（不做自動背景預載前後一期，避免 GAS 併發排隊）
           for (const ym of listMonthsInRange(start, end)) {
             monthSet.add(ym);
           }
-          // 信用卡對帳時一併補抓「上一整個帳單週期」涵蓋的月份，確保任何上期遞延至本期的消費都會被載入顯示
-          if (acctObj && acctObj.type === 'card' && start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
-            monthSet.add(shiftMonth(start.slice(0, 7), -1));
-            if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
-              const prevCycle = shiftBillingCycleRange(start, end, acctObj, -1);
-              if (prevCycle && prevCycle.start_date && prevCycle.end_date) {
-                for (const ym of listMonthsInRange(prevCycle.start_date, prevCycle.end_date)) {
-                  monthSet.add(ym);
-                }
+        }
+        const requiredMonths = Array.from(monthSet).sort();
+
+        // 若信用卡上一期月份「已在快取中」，零額外請求一併合併以顯示已遞延至本期的消費
+        const extraCachedMonths = [];
+        if (!isPastYear && acctObj && acctObj.type === 'card' && start && /^\d{4}-\d{2}-\d{2}$/.test(start)) {
+          const extraSet = new Set([shiftMonth(start.slice(0, 7), -1)]);
+          if (end && /^\d{4}-\d{2}-\d{2}$/.test(end)) {
+            const prevCycle = shiftBillingCycleRange(start, end, acctObj, -1);
+            if (prevCycle && prevCycle.start_date && prevCycle.end_date) {
+              for (const ym of listMonthsInRange(prevCycle.start_date, prevCycle.end_date)) {
+                extraSet.add(ym);
               }
             }
           }
-        }
-        const months = Array.from(monthSet).sort();
-
-        // 若僅涵蓋目前月份且非強制刷新，直接復用 state.records
-        if (!forceFetch && months.length === 1 && months[0] === state.currentMonth) {
-          state.reconcileRecords = [...state.records];
-          renderReconcileTab();
-          return;
-        }
-
-        // 若所有目標月份皆已有快取且非強制刷新，直接合併快取，免重複打 API
-        if (!forceFetch && months.every((ym) => ym === state.currentMonth || Array.isArray(state.drawerMonthCache[ym]))) {
-          const dedupCached = new Map();
-          for (const ym of months) {
-            const list = ym === state.currentMonth ? state.records : state.drawerMonthCache[ym];
-            for (const rec of (list || [])) dedupCached.set(rec.id, rec);
+          for (const ym of extraSet) {
+            if (!monthSet.has(ym) && (ym === state.currentMonth || Array.isArray(state.drawerMonthCache[ym]))) {
+              extraCachedMonths.push(ym);
+            }
           }
-          state.reconcileRecords = Array.from(dedupCached.values());
+        }
+
+        const getCachedMonthList = (ym) => {
+          if (ym === state.currentMonth) return state.records;
+          if (Array.isArray(state.drawerMonthCache[ym])) return state.drawerMonthCache[ym];
+          return null;
+        };
+
+        const buildMergedRecords = (monthsToMerge) => {
+          const dedup = new Map();
+          for (const ym of monthsToMerge) {
+            const list = getCachedMonthList(ym);
+            if (!Array.isArray(list)) continue;
+            for (const rec of list) {
+              if (rec && rec.id) dedup.set(rec.id, rec);
+            }
+          }
+          return Array.from(dedup.values());
+        };
+
+        const missingMonths = forceFetch
+          ? requiredMonths.slice()
+          : requiredMonths.filter((ym) => !getCachedMonthList(ym));
+
+        // 1. 快取優先秒開：所有目標月份都已在快取內且非強制同步時，零請求直接渲染
+        if (missingMonths.length === 0) {
+          state.reconcileLoading = false;
+          state.reconcileRecords = buildMergedRecords([...requiredMonths, ...extraCachedMonths]);
           renderReconcileTab();
           return;
         }
 
-        state.reconcileLoading = true;
+        // 若已有部分月份命中快取且非強制刷新，先立即渲染既有快取、背景平行補抓缺少月份（不清空畫面）
+        const cachedSoFar = !forceFetch
+          ? buildMergedRecords([...requiredMonths.filter((ym) => Boolean(getCachedMonthList(ym))), ...extraCachedMonths])
+          : [];
+        const hasPartialCache = !forceFetch && cachedSoFar.length > 0;
+
+        state.reconcileLoading = !hasPartialCache;
         hideInlineError(el.recErrorBox);
-        el.recListContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+        if (hasPartialCache) {
+          state.reconcileRecords = cachedSoFar;
+          renderReconcileTab();
+        } else {
+          el.recListContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+        }
 
         try {
-          const batches = await Promise.all(months.map(async (ym) => {
-            if (!forceFetch && ym === state.currentMonth) return [...state.records];
-            if (!forceFetch && Array.isArray(state.drawerMonthCache[ym])) return [...state.drawerMonthCache[ym]];
+          // 2. 將缺少快取的月份透過 Promise.all 平行發出（forceFetch 或缺快取才以 no-store + _ts 重抓）
+          await Promise.all(missingMonths.map(async (ym) => {
             const fetched = await fetchRecordsForMonthSilent(ym);
             state.drawerMonthCache[ym] = fetched;
             return fetched;
           }));
-          const dedup = new Map();
-          for (const list of batches) {
-            for (const rec of list) dedup.set(rec.id, rec);
-          }
-          state.reconcileRecords = Array.from(dedup.values());
+
+          if (reqSeq !== state.reconcileLoadSeq) return;
+          state.reconcileRecords = buildMergedRecords([...requiredMonths, ...extraCachedMonths]);
         } catch (err) {
+          if (reqSeq !== state.reconcileLoadSeq) return;
           console.error('Reconcile load error:', err);
           showInlineError(el.recErrorBox, `[GET 對帳資料] ${err.message || '載入失敗'}`);
-          state.reconcileRecords = [...state.records];
+          if (!hasPartialCache) {
+            state.reconcileRecords = [...state.records];
+          }
         } finally {
-          state.reconcileLoading = false;
-          renderReconcileTab();
+          if (reqSeq === state.reconcileLoadSeq) {
+            state.reconcileLoading = false;
+            renderReconcileTab();
+          }
         }
       }
 
@@ -10461,8 +10526,9 @@
             isRestore ? '已還原至原本期帳單' : `已移至下期帳單（${targetCycle}）`,
             'success'
           );
+          invalidateDrawerMonthCache(rec.date);
           await fetchMonthRecords(state.currentMonth);
-          await loadReconcileRecords(true);
+          await loadReconcileRecords(false);
         } catch (err) {
           console.error('GAS POST defer billing cycle error:', err);
           const msg = err.message || '[update] 更新帳單遞延失敗';
@@ -10564,8 +10630,9 @@
               : `已繳卡費 ${formatMoney(amount)}（本機已標記已繳費；雲端同步需部署最新 Code.gs）`,
             'success'
           );
+          invalidateDrawerMonthCache(payDate);
           await fetchMonthRecords(state.currentMonth);
-          await loadReconcileRecords(true);
+          await loadReconcileRecords(false);
         } catch (err) {
           console.error('GAS POST pay card transfer error:', err);
           const msg = err.message || '[transfer] 繳卡費失敗';
@@ -10699,8 +10766,13 @@
             showToast('已取消本期已繳費標記', 'success');
           }
 
+          const affectedUnmarkMonths = [];
+          if (state.reconcileStartDate && state.reconcileEndDate) {
+            affectedUnmarkMonths.push(...listMonthsInRange(state.reconcileStartDate, state.reconcileEndDate));
+          }
+          invalidateDrawerMonthCache(affectedUnmarkMonths.length > 0 ? affectedUnmarkMonths : 'all');
           await fetchMonthRecords(state.currentMonth);
-          await loadReconcileRecords(true);
+          await loadReconcileRecords(false);
         } catch (err) {
           console.error('GAS POST unmarkReconcilePaid error:', err);
           const msg = err.message || '[unmarkReconcilePaid] 取消標記與刪帳失敗';
@@ -10744,10 +10816,16 @@
           if (!result || result.ok !== true) {
             throw new Error(`[reconcile] ${result && result.error ? result.error : '後端未確認對帳成功'}`);
           }
+          const touchedMonths = [];
+          for (const recId of ids) {
+            const matched = findRecordAcrossLoadedMonths(recId);
+            if (matched && matched.date) touchedMonths.push(matched.date);
+          }
+          invalidateDrawerMonthCache(touchedMonths.length > 0 ? touchedMonths : 'all');
           state.reconcileCheckedIds.clear();
           showToast(reconciled ? `已標記 ${ids.length} 筆為已對帳` : `已取消 ${ids.length} 筆對帳狀態`, 'success');
           await fetchMonthRecords(state.currentMonth);
-          await loadReconcileRecords(true);
+          await loadReconcileRecords(false);
         } catch (err) {
           console.error('GAS POST reconcile error:', err);
           const msg = err.message || '[reconcile] 對帳更新失敗';
@@ -11051,7 +11129,7 @@
           );
 
           await fetchMonthRecords(state.currentMonth);
-          await loadReconcileRecords(true);
+          await loadReconcileRecords(false);
         } catch (err) {
           console.error('GAS POST reconcile add tx error:', err);
           const msg = err.message || '[add] 新增帳務失敗';
@@ -11517,6 +11595,7 @@
           if (state.quickAcctEditTxId === record.id) state.quickAcctEditTxId = '';
           if (state.quickAcctEditRecId === record.id) state.quickAcctEditRecId = '';
 
+          invalidateDrawerMonthCache(deleteGroup ? 'all' : record.date);
           showToast(deleteGroup ? '已刪除整組分期紀錄' : '已刪除紀錄', 'success');
 
           // 重新向後端拉取並重算帳戶餘額、額度、小計與圖表
@@ -11530,7 +11609,7 @@
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
-            await loadReconcileRecords(true);
+            await loadReconcileRecords(false);
           }
         } catch (err) {
           console.error('GAS POST delete error:', err);
@@ -11645,6 +11724,7 @@
           renderReconcileTab();
           showToast(`已將此筆帳戶改為「${targetAcct.account_name}」`, 'success');
 
+          invalidateDrawerMonthCache(record.date);
           const prevDrawerRecordsMonth = state.drawerRecordsMonth;
           const prevDrawerChartMonth = state.drawerChartMonth;
           await fetchMonthRecords(state.currentMonth);
@@ -11655,7 +11735,7 @@
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
-            await loadReconcileRecords(true);
+            await loadReconcileRecords(false);
           }
         } catch (err) {
           console.error('GAS POST quick change account error:', err);
@@ -11726,6 +11806,7 @@
             showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期（背景同步中）` : '已新增紀錄（背景同步中）', 'success');
           }
 
+          invalidateDrawerMonthCache(expectedInstallments > 1 ? 'all' : date);
           state.selectedDate = date;
           const entryMonth = date.slice(0, 7);
           const monthChanged = /^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth;
@@ -11763,15 +11844,23 @@
           const shouldRefreshReconcile = shouldReopenReconcile
             || state.activeDrawerTab === 'reconcile'
             || Array.isArray(state.reconcileRecords);
+          const origEditDate = (state.editingRecord && state.editingRecord.date) || '';
 
           if (isUpdating) {
+            invalidateDrawerMonthCache(
+              payload.redistribute_remaining
+                ? 'all'
+                : [origEditDate, date].filter(Boolean)
+            );
             resetFormToAddMode(true);
             showToast(payload.redistribute_remaining ? '已更新當期並平分剩餘期數' : '已儲存修改', 'success');
           } else if (isTransfer) {
+            invalidateDrawerMonthCache(date);
             el.txAmount.value = '';
             el.txNote.value = '';
             showToast(state.transferMode === 'withdraw' ? '已完成提款至現金' : '已完成帳戶轉帳', 'success');
           } else {
+            invalidateDrawerMonthCache(expectedInstallments > 1 ? 'all' : date);
             const defaultMethod = getDefaultPaymentMethodForEntryType(state.entryType);
             const prevMethod = state.paymentMethod;
             const keepAcct = prevMethod === defaultMethod ? el.txAccount.value : '';
@@ -11800,7 +11889,7 @@
           updateDateAndMonthUI();
           await fetchMonthRecords(state.currentMonth);
           if (shouldRefreshReconcile) {
-            await loadReconcileRecords(true);
+            await loadReconcileRecords(false);
           }
           if (shouldReopenReconcile) {
             openDrawer();
@@ -12282,7 +12371,7 @@
           state.reconcileCheckedIds.clear();
           restoreReconcileStateForCurrentPeriod();
           renderReconcileTab();
-          loadReconcileRecords(true);
+          loadReconcileRecords(false);
         });
 
         el.recApplyCycleBtn.addEventListener('click', () => {
@@ -12299,7 +12388,7 @@
           state.reconcileCheckedIds.clear();
           restoreReconcileStateForCurrentPeriod();
           renderReconcileTab();
-          loadReconcileRecords(true);
+          loadReconcileRecords(false);
         });
 
         el.recPrevCycleBtn.addEventListener('click', () => shiftReconcileBillingCycle(-1));
@@ -12649,6 +12738,9 @@
             const result = await postGasAction(rulePayload);
             if (!result || result.ok !== true) {
               throw new Error(`[saveRule] ${result && result.error ? result.error : '後端未確認寫入成功'}`);
+            }
+            if (isNewRule && runFirstNow) {
+              invalidateDrawerMonthCache(installments > 1 ? 'all' : firstRunDate);
             }
             closeRuleModal();
             showToast(
@@ -13043,6 +13135,9 @@
             });
             if (!result || result.ok !== true) {
               throw new Error(`[saveAccount] ${result && result.error ? result.error : '後端未確認寫入成功'}`);
+            }
+            if (originalName && originalName !== accountName) {
+              invalidateDrawerMonthCache('all');
             }
             closeAccountModal();
             showToast(originalName ? '已更新帳戶' : '已新增帳戶', 'success');
