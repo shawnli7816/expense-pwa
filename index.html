@@ -8154,9 +8154,8 @@
           const payText = isCardPayment(rule.payment_method) ? '💳 信用卡' : '💵 現金/轉帳';
           const catTitle = rule.subcategory ? `${rule.category} · ${rule.subcategory}` : rule.category;
 
-          const dateScheduleText = rule.first_run_date && rule.next_date
-            ? `📅 首期 ${rule.first_run_date} · 下次 ${rule.next_date}`
-            : (rule.first_run_date ? `📅 首期 ${rule.first_run_date}` : `📅 下次 ${rule.next_date}`);
+          const nextDateDisplay = rule.next_date || rule.first_run_date || '';
+          const dateScheduleText = `📅 下次 ${nextDateDisplay}`;
 
           return `
             <div class="rule-card ${rule.enabled ? '' : 'paused'}" data-rule-id="${escapeHtml(rule.id)}">
