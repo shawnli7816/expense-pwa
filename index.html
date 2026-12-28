@@ -2076,10 +2076,16 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       margin: 2px 0 16px;
       position: relative;
       z-index: 1;
+    }
+
+    .balance-row .day-title-group {
+      align-self: center;
+      flex-shrink: 0;
+      line-height: 1.2;
     }
 
     .balance-value-group {
@@ -2087,15 +2093,20 @@
       align-items: center;
       justify-content: flex-end;
       gap: 8px;
+      margin-left: auto;
       min-width: 0;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
     }
 
     .balance-amount {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
       font-size: 38px;
       font-weight: 800;
       letter-spacing: -0.025em;
-      line-height: 1.08;
+      line-height: 1.1;
+      min-height: 42px;
       text-align: right;
       min-width: 0;
       overflow: hidden;
@@ -2112,6 +2123,8 @@
       justify-content: center;
       flex-shrink: 0;
       align-self: center;
+      margin: 0;
+      padding: 0;
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.24);
       color: rgba(255, 255, 255, 0.92);
@@ -2132,13 +2145,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      vertical-align: middle;
+      line-height: 1.1;
       color: inherit;
     }
 
     .privacy-mask.hero {
       gap: 6px;
-      min-height: 41px;
+      min-height: 42px;
+      line-height: 1.1;
     }
 
     .privacy-mask.hero svg {
@@ -2146,11 +2160,13 @@
       height: 15px;
       opacity: 0.94;
       flex-shrink: 0;
+      display: block;
     }
 
     .privacy-mask.stat {
       gap: 4px;
-      min-height: 22.8px;
+      min-height: 23px;
+      line-height: 1.2;
     }
 
     .privacy-mask.stat svg {
@@ -2158,6 +2174,7 @@
       height: 10px;
       opacity: 0.9;
       flex-shrink: 0;
+      display: block;
     }
 
     .pill-tag {
@@ -2212,10 +2229,14 @@
     .stat-dot.income { background: #34d399; }
     .stat-dot.expense { background: #fb7185; }
     .summary-stat-value {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.015em;
       line-height: 1.2;
+      min-height: 23px;
       text-align: center;
     }
 
@@ -9315,7 +9336,7 @@
         btn.setAttribute('aria-label', hidden ? '顯示總收支與當日收支金額' : '隱藏總收支與當日收支金額');
         btn.title = hidden ? '顯示金額' : '隱藏金額';
         btn.innerHTML = hidden
-          ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M2 2l20 20"/></svg>'
+          ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/><path d="m15 18-.722-3.25"/><path d="m20 15-1.726-2.05"/></svg>'
           : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
       }
 
