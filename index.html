@@ -940,9 +940,109 @@
     .rec-cycle-text {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       min-width: 0;
       flex: 1 1 auto;
+    }
+
+    .rec-cycle-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .rec-pay-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.35;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+
+    .rec-pay-status-badge.is-paid {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #047857;
+    }
+
+    .rec-pay-status-badge.is-partial {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #b45309;
+    }
+
+    .rec-pay-status-badge.is-unpaid {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #475569;
+    }
+
+    .rec-collapse-box {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-muted);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .rec-collapse-toggle {
+      width: 100%;
+      padding: 8px 11px;
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .rec-collapse-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .rec-collapse-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .rec-collapse-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rec-collapse-chevron {
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.18s ease;
+    }
+
+    .rec-collapse-toggle[aria-expanded="true"] .rec-collapse-chevron {
+      transform: rotate(180deg);
+    }
+
+    .rec-collapse-body {
+      padding: 0 10px 10px;
     }
 
     .rec-cycle-line {
@@ -1057,15 +1157,58 @@
 
     .rec-pay-card-box {
       margin-top: 0;
-      margin-bottom: 10px;
-      padding: 11px;
+      margin-bottom: 2px;
+      padding: 0;
       border-radius: 12px;
       border: 1.5px solid #bfdbfe;
       background: #eff6ff;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      overflow: hidden;
       transition: background 0.2s, border-color 0.2s;
+    }
+
+    .rec-pay-card-toggle {
+      width: 100%;
+      padding: 10px 12px;
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .rec-pay-card-toggle[aria-expanded="true"] .rec-collapse-chevron {
+      transform: rotate(180deg);
+    }
+
+    .rec-pay-card-body {
+      padding: 0 11px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px solid rgba(59, 130, 246, 0.18);
+      padding-top: 9px;
+    }
+
+    .rec-pay-card-box.is-paid .rec-pay-card-body {
+      border-top-color: rgba(34, 197, 94, 0.25);
+    }
+
+    .rec-pay-card-box.is-partial {
+      border-color: #fcd34d;
+      background: #fffbeb;
+    }
+
+    .rec-pay-card-box.is-partial .rec-pay-card-title {
+      color: #b45309;
+    }
+
+    .rec-pay-card-box.is-partial .rec-pay-card-body {
+      border-top-color: rgba(245, 158, 11, 0.25);
     }
 
     .rec-pay-card-box.is-paid {
@@ -3653,48 +3796,74 @@
             </div>
           </div>
 
-          <!-- Credit Card Bill Payment Box (card accounts only) -->
+          <!-- Collapsible Custom Date Range -->
+          <div class="rec-collapse-box">
+            <button id="rec-custom-range-toggle" class="rec-collapse-toggle" type="button" aria-expanded="false" aria-controls="rec-date-grid-wrap">
+              <span class="rec-collapse-label">🗓️ 自訂區間</span>
+              <span class="rec-collapse-right">
+                <span id="rec-custom-range-summary" class="rec-collapse-meta tabular">尚未指定</span>
+                <svg class="rec-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </span>
+            </button>
+            <div id="rec-date-grid-wrap" class="rec-collapse-body hidden">
+              <div class="rec-date-grid">
+                <div class="input-group" style="margin-bottom:0;">
+                  <label class="field-label" for="rec-start-date">起始日期</label>
+                  <input id="rec-start-date" class="text-input tabular" type="date" style="height:38px;font-size:13px;">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                  <label class="field-label" for="rec-end-date">結束日期</label>
+                  <input id="rec-end-date" class="text-input tabular" type="date" style="height:38px;font-size:13px;">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Collapsible Credit Card Bill Payment Box (card accounts only) -->
           <div id="rec-pay-card-box" class="rec-pay-card-box hidden">
-            <div class="rec-pay-card-header">
-              <span class="rec-pay-card-title">💳 繳卡費（轉帳入此卡）</span>
-              <input id="rec-pay-date" class="text-input tabular" type="date" aria-label="繳費日期" style="width:auto;height:32px;padding:4px 8px;font-size:12px;background:#fff;">
-            </div>
-            <div class="rec-pay-grid">
-              <div class="input-group" style="margin-bottom:0;">
-                <label class="field-label" for="rec-pay-amount" style="color:#1e40af;">繳費金額（NT$）</label>
-                <input id="rec-pay-amount" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="輸入繳費金額" style="height:38px;background:#fff;">
+            <button id="rec-pay-card-toggle" class="rec-pay-card-toggle" type="button" aria-expanded="false" aria-controls="rec-pay-card-body">
+              <span class="rec-pay-card-title">💳 繳卡費</span>
+              <span class="rec-collapse-right">
+                <span id="rec-pay-header-status" class="rec-pay-status-badge is-unpaid tabular">未繳費</span>
+                <svg class="rec-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </span>
+            </button>
+            <div id="rec-pay-card-body" class="rec-pay-card-body hidden">
+              <div id="rec-pay-paid-bar" class="rec-paid-bar hidden">
+                <span id="rec-pay-paid-info" class="rec-paid-badge tabular">✓ 已繳費</span>
+                <div class="rec-paid-actions">
+                  <button id="rec-pay-repay-btn" class="rec-paid-link" type="button">補繳／重新繳費</button>
+                  <button id="rec-pay-unmark-btn" class="rec-paid-link danger" type="button">取消已繳費標記</button>
+                </div>
               </div>
-              <div class="input-group" style="margin-bottom:0;">
-                <label class="field-label" for="rec-pay-source" style="color:#1e40af;">支付來源</label>
-                <select id="rec-pay-source" class="select-input" style="height:38px;background-color:#fff;font-size:13px;"></select>
+              <div class="rec-pay-card-header">
+                <span class="field-label" style="margin:0;color:#1e40af;">繳費日期（轉帳入此卡）</span>
+                <input id="rec-pay-date" class="text-input tabular" type="date" aria-label="繳費日期" style="width:auto;height:32px;padding:4px 8px;font-size:12px;background:#fff;">
               </div>
-            </div>
-            <div id="rec-pay-paid-bar" class="rec-paid-bar hidden">
-              <span id="rec-pay-paid-info" class="rec-paid-badge tabular">✓ 已繳費</span>
-              <div class="rec-paid-actions">
-                <button id="rec-pay-repay-btn" class="rec-paid-link" type="button">補繳／重新繳費</button>
-                <button id="rec-pay-unmark-btn" class="rec-paid-link danger" type="button">取消已繳費標記</button>
+              <div class="rec-pay-grid">
+                <div class="input-group" style="margin-bottom:0;">
+                  <label class="field-label" for="rec-pay-amount" style="color:#1e40af;">繳費金額（NT$）</label>
+                  <input id="rec-pay-amount" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="輸入繳費金額" style="height:38px;background:#fff;">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                  <label class="field-label" for="rec-pay-source" style="color:#1e40af;">支付來源</label>
+                  <select id="rec-pay-source" class="select-input" style="height:38px;background-color:#fff;font-size:13px;"></select>
+                </div>
               </div>
+              <div id="rec-pay-error-box" class="inline-error hidden" style="margin:0;" role="alert"></div>
+              <button id="rec-pay-submit-btn" class="primary-btn" type="button" style="height:40px;border-radius:10px;font-size:13.5px;background:var(--transfer);">確認繳費</button>
             </div>
-            <div id="rec-pay-error-box" class="inline-error hidden" style="margin:0;" role="alert"></div>
-            <button id="rec-pay-submit-btn" class="primary-btn" type="button" style="height:40px;border-radius:10px;font-size:13.5px;background:var(--transfer);">確認繳費</button>
           </div>
+        </section>
 
-          <div class="rec-date-grid" style="margin-bottom:10px;">
-            <div class="input-group" style="margin-bottom:0;">
-              <label class="field-label" for="rec-start-date">起始日期</label>
-              <input id="rec-start-date" class="text-input tabular" type="date" style="height:38px;font-size:13px;">
-            </div>
-            <div class="input-group" style="margin-bottom:0;">
-              <label class="field-label" for="rec-end-date">結束日期</label>
-              <input id="rec-end-date" class="text-input tabular" type="date" style="height:38px;font-size:13px;">
-            </div>
-          </div>
-
-          <div class="filter-pills" role="tablist" aria-label="對帳狀態篩選" style="margin-bottom:10px;">
-            <button class="filter-pill active" type="button" data-rec-filter="all">全部</button>
-            <button class="filter-pill" type="button" data-rec-filter="unreconciled">未對帳</button>
-            <button class="filter-pill" type="button" data-rec-filter="reconciled">已對帳</button>
+        <!-- Independent Reconciliation Amount Summary Card -->
+        <section class="drawer-section" aria-label="對帳金額試算">
+          <div class="drawer-sec-header" style="margin-bottom:10px;">
+            <h3 class="drawer-sec-title">🧮 對帳金額試算</h3>
           </div>
 
           <div class="rec-metrics-grid tabular">
@@ -3705,6 +3874,13 @@
             <div class="rec-metric-card">
               <div class="rec-metric-label">已對帳小計</div>
               <div id="rec-done-subtotal" class="rec-metric-val" style="color:var(--income);">$0</div>
+            </div>
+          </div>
+
+          <div class="rec-metric-card tabular" style="margin-bottom:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="rec-metric-label">勾選項目小計（<span id="rec-checked-count">0</span> 筆）</span>
+              <span id="rec-checked-subtotal" class="rec-metric-val" style="margin:0;color:var(--brand);">$0</span>
             </div>
           </div>
 
@@ -3723,14 +3899,12 @@
         </section>
 
         <section class="drawer-section" aria-label="對帳明細清單">
-          <div class="rec-metric-card tabular" style="margin-bottom:10px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <span class="rec-metric-label">勾選項目小計（<span id="rec-checked-count">0</span> 筆）</span>
-              <span id="rec-checked-subtotal" class="rec-metric-val" style="margin:0;color:var(--brand);">$0</span>
-            </div>
+          <div id="rec-list-count" class="field-label" style="margin:0 0 8px;">共 0 筆明細</div>
+          <div class="filter-pills" role="tablist" aria-label="對帳狀態篩選" style="margin-bottom:8px;">
+            <button class="filter-pill active" type="button" data-rec-filter="all">全部</button>
+            <button class="filter-pill" type="button" data-rec-filter="unreconciled">未對帳</button>
+            <button class="filter-pill" type="button" data-rec-filter="reconciled">已對帳</button>
           </div>
-
-          <div id="rec-list-count" class="field-label" style="margin:0 0 6px;">共 0 筆明細</div>
           <div class="rec-toolbar" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;">
             <button id="rec-select-all-btn" class="mini-edit-pill" type="button">全選</button>
             <button id="rec-clear-sel-btn" class="mini-edit-pill" type="button">清除勾選</button>
@@ -4607,6 +4781,8 @@
         reconcileDeferringId: '',
         reconcilePaySubmitting: false,
         reconcilePayManualEdited: false,
+        reconcilePayBoxOpen: false,
+        reconcileDateRangeOpen: false,
         reconcileAddTxSaving: false,
         accountFormType: 'bank',
         ruleEnabled: true,
@@ -4694,6 +4870,9 @@
         recCycleNav: document.getElementById('rec-cycle-nav'),
         recPrevCycleBtn: document.getElementById('rec-prev-cycle-btn'),
         recNextCycleBtn: document.getElementById('rec-next-cycle-btn'),
+        recCustomRangeToggle: document.getElementById('rec-custom-range-toggle'),
+        recCustomRangeSummary: document.getElementById('rec-custom-range-summary'),
+        recDateGridWrap: document.getElementById('rec-date-grid-wrap'),
         recStartDate: document.getElementById('rec-start-date'),
         recEndDate: document.getElementById('rec-end-date'),
         recFilterPills: document.querySelectorAll('[data-rec-filter]'),
@@ -4707,6 +4886,9 @@
         recDiffBox: document.getElementById('rec-diff-box'),
         recDiffVal: document.getElementById('rec-diff-val'),
         recPayCardBox: document.getElementById('rec-pay-card-box'),
+        recPayCardToggle: document.getElementById('rec-pay-card-toggle'),
+        recPayHeaderStatus: document.getElementById('rec-pay-header-status'),
+        recPayCardBody: document.getElementById('rec-pay-card-body'),
         recPayDate: document.getElementById('rec-pay-date'),
         recPayAmount: document.getElementById('rec-pay-amount'),
         recPaySource: document.getElementById('rec-pay-source'),
@@ -9676,7 +9858,100 @@
         }
       }
 
-      function syncReconcilePayCardBox(acctObj, checkedSum = 0) {
+      function computeReconcileCardPaymentStatus(acctObj, rangeRecords = []) {
+        if (!acctObj || acctObj.type !== 'card') {
+          return {
+            status: 'unpaid',
+            badgeClass: 'is-unpaid',
+            badgeText: '未繳費',
+            totalPaidAmount: 0,
+            targetBillAmount: 0,
+            isStatePaid: false,
+            periodState: null,
+            latestPaidAt: '',
+            latestPaidAmount: 0,
+            latestPaidFrom: ''
+          };
+        }
+
+        const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
+        const periodState = getReconcilePeriodState(acctObj.account_key, periodKey);
+        const isStatePaid = Boolean(periodState && periodState.paid_flag);
+        const rawStateAmt = periodState ? Number(periodState.paid_amount) : NaN;
+        const statePaidAmt = (isStatePaid && periodState.paid_amount !== '' && Number.isFinite(rawStateAmt) && rawStateAmt > 0)
+          ? Math.round(rawStateAmt * 100) / 100
+          : 0;
+        const stateTxId = (periodState && periodState.payment_tx_id) ? String(periodState.payment_tx_id).trim() : '';
+
+        const targetNorm = normalizeAcctNameKey(acctObj.account_name);
+        let otherTransferPaidSum = 0;
+        let grossCardSpend = 0;
+        let latestTransferRec = null;
+
+        for (const r of (rangeRecords || [])) {
+          if (!r || r._recDeferState === 'deferred_out') continue;
+          if (r.type === 'transfer') {
+            const toNorm = normalizeAcctNameKey(r.transfer_to);
+            if (toNorm === targetNorm) {
+              if (!(isStatePaid && statePaidAmt > 0 && stateTxId && r.id === stateTxId)) {
+                otherTransferPaidSum += Number(r.amount) || 0;
+              }
+              if (!latestTransferRec || String(r.date || '') >= String(latestTransferRec.date || '')) {
+                latestTransferRec = r;
+              }
+            }
+          } else {
+            const signed = getReconcileSignedAmount(r, acctObj);
+            grossCardSpend += signed;
+          }
+        }
+
+        const totalPaidAmount = Math.round((statePaidAmt + otherTransferPaidSum) * 100) / 100;
+        const actualRaw = el.recActualAmount ? el.recActualAmount.value.trim() : '';
+        const actualNum = actualRaw !== '' ? Number(actualRaw) : NaN;
+        const targetBillAmount = (Number.isFinite(actualNum) && actualNum > 0)
+          ? Math.round(actualNum * 100) / 100
+          : (grossCardSpend > 0 ? Math.round(grossCardSpend * 100) / 100 : 0);
+
+        let status = 'unpaid';
+        let badgeClass = 'is-unpaid';
+        let badgeText = '未繳費';
+
+        if ((totalPaidAmount > 0 && (targetBillAmount <= 0 || totalPaidAmount >= targetBillAmount - 0.5)) || (isStatePaid && totalPaidAmount === 0)) {
+          status = 'paid';
+          badgeClass = 'is-paid';
+          badgeText = totalPaidAmount > 0 ? `✓ 已繳 ${formatMoney(totalPaidAmount)}` : '✓ 已繳費';
+        } else if (totalPaidAmount > 0) {
+          status = 'partial';
+          badgeClass = 'is-partial';
+          badgeText = `部分已繳 ${formatMoney(totalPaidAmount)}`;
+        }
+
+        const latestPaidAt = (isStatePaid && periodState && periodState.paid_at)
+          ? periodState.paid_at
+          : (latestTransferRec ? latestTransferRec.date : '');
+        const latestPaidAmount = statePaidAmt > 0
+          ? statePaidAmt
+          : (latestTransferRec ? Number(latestTransferRec.amount) || 0 : totalPaidAmount);
+        const latestPaidFrom = (isStatePaid && periodState && periodState.paid_from_account)
+          ? periodState.paid_from_account
+          : (latestTransferRec ? latestTransferRec.account : '');
+
+        return {
+          status,
+          badgeClass,
+          badgeText,
+          totalPaidAmount,
+          targetBillAmount,
+          isStatePaid,
+          periodState,
+          latestPaidAt,
+          latestPaidAmount,
+          latestPaidFrom
+        };
+      }
+
+      function syncReconcilePayCardBox(acctObj, checkedSum = 0, rangeRecords = []) {
         const isCard = Boolean(acctObj && acctObj.type === 'card');
         el.recPayCardBox.classList.toggle('hidden', !isCard);
         if (!isCard) return;
@@ -9688,24 +9963,40 @@
 
         const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
         const stateKey = makeReconcileStateKey(acctObj.account_key, periodKey);
-        const periodState = getReconcilePeriodState(acctObj.account_key, periodKey);
-        const isPaid = Boolean(periodState && periodState.paid_flag);
+        const payStatus = computeReconcileCardPaymentStatus(acctObj, rangeRecords);
+        const isPaid = payStatus.isStatePaid;
         const isRepayOverride = isPaid && state.reconcilePayOverrideKey === stateKey;
 
-        el.recPayCardBox.classList.toggle('is-paid', isPaid && !isRepayOverride);
-        if (el.recPayPaidBar) {
-          el.recPayPaidBar.classList.toggle('hidden', !isPaid);
+        el.recPayCardBox.classList.toggle('is-paid', payStatus.status === 'paid' && !isRepayOverride);
+        el.recPayCardBox.classList.toggle('is-partial', payStatus.status === 'partial' && !isRepayOverride);
+
+        if (el.recPayHeaderStatus) {
+          el.recPayHeaderStatus.className = `rec-pay-status-badge ${payStatus.badgeClass} tabular`;
+          el.recPayHeaderStatus.textContent = payStatus.badgeText;
         }
-        if (isPaid && el.recPayPaidInfo) {
-          const paidDateStr = periodState.paid_at ? periodState.paid_at.replace(/-/g, '/') : '';
-          const paidAmtNum = Number(periodState.paid_amount);
-          const paidAmtStr = (periodState.paid_amount !== '' && Number.isFinite(paidAmtNum) && paidAmtNum > 0)
-            ? `（${formatMoney(paidAmtNum)}）`
-            : '';
-          el.recPayPaidInfo.textContent = `✓ 已繳費${paidDateStr ? ` ${paidDateStr}` : ''}${paidAmtStr}`;
+        if (el.recPayCardToggle && el.recPayCardBody) {
+          const isOpen = Boolean(state.reconcilePayBoxOpen);
+          el.recPayCardToggle.setAttribute('aria-expanded', String(isOpen));
+          el.recPayCardBody.classList.toggle('hidden', !isOpen);
+        }
+
+        const showPaidSummary = isPaid || payStatus.totalPaidAmount > 0;
+        if (el.recPayPaidBar) {
+          el.recPayPaidBar.classList.toggle('hidden', !showPaidSummary);
+        }
+        if (showPaidSummary && el.recPayPaidInfo) {
+          const paidDateStr = payStatus.latestPaidAt ? payStatus.latestPaidAt.replace(/-/g, '/') : '';
+          const paidAmtStr = payStatus.latestPaidAmount > 0 ? ` ${formatMoney(payStatus.latestPaidAmount)}` : '';
+          const paidFromStr = payStatus.latestPaidFrom ? `（${payStatus.latestPaidFrom}）` : '';
+          const prefix = payStatus.status === 'partial' ? '最近部分繳款' : '✓ 最近已繳';
+          el.recPayPaidInfo.textContent = `${prefix}${paidDateStr ? ` ${paidDateStr}` : ''}${paidAmtStr}${paidFromStr}`;
         }
         if (el.recPayRepayBtn) {
+          el.recPayRepayBtn.classList.toggle('hidden', !isPaid);
           el.recPayRepayBtn.textContent = isRepayOverride ? '返回已繳費狀態' : '補繳／重新繳費';
+        }
+        if (el.recPayUnmarkBtn) {
+          el.recPayUnmarkBtn.classList.toggle('hidden', !isPaid);
         }
 
         if (!state.reconcilePaySubmitting) {
@@ -9794,7 +10085,16 @@
           }
         }
 
-        syncReconcilePayCardBox(acctObj, checkedSum);
+        syncReconcilePayCardBox(acctObj, checkedSum, rangeRecords);
+        // 同步更新帳單週期框內的繳費狀態徽章（確保輸入實際金額變更時即時切換「已繳清／部分已繳」）
+        if (acctObj && acctObj.type === 'card' && el.recCycleInfo) {
+          const badgeEl = el.recCycleInfo.querySelector('[data-rec-cycle-pay-badge]');
+          if (badgeEl) {
+            const payStatus = computeReconcileCardPaymentStatus(acctObj, rangeRecords);
+            badgeEl.className = `rec-pay-status-badge ${payStatus.badgeClass} tabular`;
+            badgeEl.textContent = payStatus.badgeText;
+          }
+        }
       }
 
       function getRecordSubcategory(r) {
@@ -9968,6 +10268,22 @@
         el.recCycleBar.classList.toggle('hidden', !isCard);
         el.recCycleNav.classList.toggle('hidden', !(isCard && (hasCycle || hasActiveRange)));
 
+        if (el.recCustomRangeToggle && el.recDateGridWrap) {
+          const isRangeOpen = Boolean(state.reconcileDateRangeOpen);
+          el.recCustomRangeToggle.setAttribute('aria-expanded', String(isRangeOpen));
+          el.recDateGridWrap.classList.toggle('hidden', !isRangeOpen);
+          if (el.recCustomRangeSummary) {
+            el.recCustomRangeSummary.textContent = (state.reconcileStartDate || state.reconcileEndDate)
+              ? `${state.reconcileStartDate || '不限'} ~ ${state.reconcileEndDate || '不限'}`
+              : '未指定';
+          }
+        }
+
+        const cardPayStatus = isCard ? computeReconcileCardPaymentStatus(acctObj, rangeRecords) : null;
+        const cyclePayBadgeHtml = cardPayStatus
+          ? `<span class="rec-pay-status-badge ${cardPayStatus.badgeClass} tabular" data-rec-cycle-pay-badge="true">${escapeHtml(cardPayStatus.badgeText)}</span>`
+          : '';
+
         if (hasCycle) {
           el.recCycleInfo.className = 'billing-cycle-pill tabular';
           if (hasActiveRange && !state.reconcileCustomRange && !isPastYearActive) {
@@ -9980,19 +10296,32 @@
               `<span class="rec-cycle-icon" aria-hidden="true">📅</span>` +
               `<div class="rec-cycle-text">` +
                 `<span class="rec-cycle-line">帳單週期：${escapeHtml(state.reconcileStartDate)}~${escapeHtml(state.reconcileEndDate)}</span>` +
-                (activeDue ? `<span class="rec-cycle-due">繳款日 ${escapeHtml(activeDue)}</span>` : '') +
+                `<div class="rec-cycle-subrow">` +
+                  (activeDue ? `<span class="rec-cycle-due">繳款日 ${escapeHtml(activeDue)}</span>` : `<span></span>`) +
+                  cyclePayBadgeHtml +
+                `</div>` +
               `</div>`;
           } else {
             el.recCycleInfo.innerHTML =
               `<span class="rec-cycle-icon" aria-hidden="true">📅</span>` +
               `<div class="rec-cycle-text">` +
                 `<span class="rec-cycle-line">帳單週期：${escapeHtml(cycle.start_date)}~${escapeHtml(cycle.end_date)}</span>` +
-                (cycle.due_date ? `<span class="rec-cycle-due">繳款日 ${escapeHtml(cycle.due_date)}</span>` : '') +
+                `<div class="rec-cycle-subrow">` +
+                  (cycle.due_date ? `<span class="rec-cycle-due">繳款日 ${escapeHtml(cycle.due_date)}</span>` : `<span></span>`) +
+                  cyclePayBadgeHtml +
+                `</div>` +
               `</div>`;
           }
         } else if (isCard) {
           el.recCycleInfo.className = 'billing-cycle-pill warn';
-          el.recCycleInfo.textContent = 'ℹ️ 此信用卡尚未設定結帳日（可於「帳戶總覽」編輯設定）';
+          el.recCycleInfo.innerHTML =
+            `<span class="rec-cycle-icon" aria-hidden="true">ℹ️</span>` +
+            `<div class="rec-cycle-text">` +
+              `<div class="rec-cycle-subrow">` +
+                `<span>此信用卡尚未設定結帳日（可於「帳戶總覽」編輯）</span>` +
+                cyclePayBadgeHtml +
+              `</div>` +
+            `</div>`;
         } else {
           el.recCycleInfo.className = 'billing-cycle-pill';
           el.recCycleInfo.textContent = '';
@@ -12002,6 +12331,17 @@
         });
 
         el.recPayDate.addEventListener('click', () => openNativeDatePicker(el.recPayDate));
+        el.recCustomRangeToggle.addEventListener('click', () => {
+          state.reconcileDateRangeOpen = !state.reconcileDateRangeOpen;
+          renderReconcileTab();
+        });
+        el.recPayCardToggle.addEventListener('click', () => {
+          state.reconcilePayBoxOpen = !state.reconcilePayBoxOpen;
+          renderReconcileTab();
+          if (state.reconcilePayBoxOpen && el.recPaySource) {
+            syncCustomSelectTrigger(el.recPaySource);
+          }
+        });
         el.recPayAmount.addEventListener('input', () => {
           state.reconcilePayManualEdited = el.recPayAmount.value.trim() !== '';
           hideInlineError(el.recPayErrorBox);
