@@ -3240,6 +3240,26 @@
 
     .acct-meta-label { color: #1d4ed8; font-weight: 800; }
 
+    .acct-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .acct-meta-row .acct-meta-hint {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+    }
+
+    .acct-meta-row .switch-btn {
+      flex-shrink: 0;
+      align-self: center;
+      margin: 0;
+      transform: none;
+    }
+
     .acct-excluded-tag {
       font-size: 10.5px;
       font-weight: 700;
@@ -4555,14 +4575,14 @@
         </div>
 
         <div id="acct-meta-fields">
-          <div class="input-group" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;">
-            <div style="min-width:0;">
-              <span class="field-label acct-meta-label" style="margin:0;display:block;">計入總資產／統計</span>
+          <div class="input-group">
+            <span class="field-label acct-meta-label">計入總資產／統計</span>
+            <div class="acct-meta-row">
               <div class="acct-meta-hint">關閉後，此帳戶不併入首頁「總收支結餘」與現金合計；仍可正常記帳與對帳。</div>
+              <button id="acct-include-total-switch" type="button" class="switch-btn on" role="switch" aria-checked="true" aria-label="計入總資產／統計">
+                <span class="switch-knob"></span>
+              </button>
             </div>
-            <button id="acct-include-total-switch" type="button" class="switch-btn on" role="switch" aria-checked="true" aria-label="計入總資產／統計">
-              <span class="switch-knob"></span>
-            </button>
           </div>
           <div class="input-group">
             <label class="field-label" for="acct-note-input">帳戶註記（選填）</label>
