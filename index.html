@@ -277,16 +277,10 @@
       flex-shrink: 0;
     }
 
-    .drawer-header-spacer {
-      width: 36px;
-      height: 36px;
-      display: block;
-    }
-
     .drawer-title {
       margin: 0;
       min-width: 0;
-      font-size: 16px;
+      font-size: clamp(14.5px, 4.2vw, 16px);
       font-weight: 800;
       text-align: center;
       white-space: nowrap;
@@ -298,6 +292,8 @@
       flex-shrink: 0;
       justify-self: end;
     }
+
+    .drawer-header #settings-btn { justify-self: start; }
 
     .drawer-tabs {
       display: grid;
@@ -2080,10 +2076,19 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       margin: 2px 0 16px;
       position: relative;
       z-index: 1;
+    }
+
+    .balance-value-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .balance-amount {
@@ -2092,6 +2097,67 @@
       letter-spacing: -0.025em;
       line-height: 1.08;
       text-align: right;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .balance-privacy-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      align-self: center;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.92);
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .balance-privacy-btn:active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .balance-privacy-btn[aria-pressed="true"] {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+
+    .privacy-mask {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      color: inherit;
+    }
+
+    .privacy-mask.hero {
+      gap: 6px;
+      min-height: 41px;
+    }
+
+    .privacy-mask.hero svg {
+      width: 15px;
+      height: 15px;
+      opacity: 0.94;
+      flex-shrink: 0;
+    }
+
+    .privacy-mask.stat {
+      gap: 4px;
+      min-height: 22.8px;
+    }
+
+    .privacy-mask.stat svg {
+      width: 10px;
+      height: 10px;
+      opacity: 0.9;
+      flex-shrink: 0;
     }
 
     .pill-tag {
@@ -3625,7 +3691,12 @@
   <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
   <aside id="side-drawer" class="side-drawer" role="dialog" aria-modal="true" aria-label="功能抽屜選單" aria-hidden="true">
     <div class="drawer-header">
-      <span class="drawer-header-spacer" aria-hidden="true"></span>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="開啟設定" title="連線設定">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </button>
       <h2 class="drawer-title">SH Ledger 帳務細項選單</h2>
       <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="關閉選單">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -3971,12 +4042,6 @@
               <path d="M21 3v6h-6"/>
             </svg>
           </button>
-          <button id="settings-btn" class="icon-btn" type="button" aria-label="開啟設定" title="連線設定">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-            </svg>
-          </button>
         </div>
       </div>
     </header>
@@ -4022,7 +4087,15 @@
           <div class="day-title-group">
             <span id="hero-month-heading">總收支結餘</span>
           </div>
-          <div id="hero-balance" class="balance-amount tabular">$0</div>
+          <div class="balance-value-group">
+            <div id="hero-balance" class="balance-amount tabular">$0</div>
+            <button id="toggle-balance-privacy-btn" class="balance-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支與當日收支金額" title="隱藏金額">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="summary-grid">
@@ -4693,7 +4766,8 @@
         snapshotCache: 'sh_ledger_swr_cache_v1',
         pendingQueue: 'sh_ledger_pending_tx_queue_v1',
         lastSyncAt: 'sh_ledger_last_sync_at',
-        accountMeta: 'sh_ledger_account_meta_v1'
+        accountMeta: 'sh_ledger_account_meta_v1',
+        hideBalance: 'sh_ledger_hide_balance_v1'
       };
 
       const PAY_METHODS = {
@@ -4803,6 +4877,7 @@
         savingAccountOrder: false,
         accountMetaByKey: {}, // { [`${type}::${account_name}`]: { includeInTotal, note } }
         accountFormIncludeInTotal: true,
+        hideBalance: false,
         accountOrderBankCash: [], // [`${type}::${account_name}`]
         accountOrderCard: [],     // [`card::${account_name}`]
         reconcileAccountType: '', // 'bank' | 'card' | 'cash'
@@ -4981,6 +5056,7 @@
         dayPicker: document.getElementById('day-picker'),
         backToTodayBtn: document.getElementById('back-to-today-btn'),
         heroBalance: document.getElementById('hero-balance'),
+        toggleBalancePrivacyBtn: document.getElementById('toggle-balance-privacy-btn'),
         heroCount: document.getElementById('hero-count'),
         heroIncome: document.getElementById('hero-income'),
         heroExpense: document.getElementById('hero-expense'),
@@ -6244,6 +6320,7 @@
         state.collapsedBankAccounts = localStorage.getItem(STORAGE_KEYS.collapsedBankAccounts) === 'true';
         state.collapsedCashAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCashAccounts) === 'true';
         state.collapsedCardAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCardAccounts) === 'true';
+        state.hideBalance = localStorage.getItem(STORAGE_KEYS.hideBalance) === 'true';
         try {
           const rawBankOrder = localStorage.getItem(STORAGE_KEYS.accountOrderBankCash);
           const parsedBank = rawBankOrder ? JSON.parse(rawBankOrder) : [];
@@ -6793,7 +6870,9 @@
         localStorage.removeItem(STORAGE_KEYS.pendingQueue);
         localStorage.removeItem(STORAGE_KEYS.lastSyncAt);
         localStorage.removeItem(STORAGE_KEYS.accountMeta);
+        localStorage.removeItem(STORAGE_KEYS.hideBalance);
         state.accountMetaByKey = {};
+        state.hideBalance = false;
         state.apiUrl = '';
         state.token = '';
         state.records = [];
@@ -9223,6 +9302,34 @@
         return Math.round((totalLiquidBalance - totalCardNetUsed) * 100) / 100;
       }
 
+      function buildPrivacyDiamondsHtml(count, sizeClass) {
+        const diamondSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 14.2 8 8 14.8 1.8 8Z" fill="currentColor"/></svg>';
+        return `<span class="privacy-mask ${sizeClass}" role="img" aria-label="金額已隱藏">${diamondSvg.repeat(count)}</span>`;
+      }
+
+      function updateBalancePrivacyBtnUI() {
+        const btn = el.toggleBalancePrivacyBtn;
+        if (!btn) return;
+        const hidden = Boolean(state.hideBalance);
+        btn.setAttribute('aria-pressed', String(hidden));
+        btn.setAttribute('aria-label', hidden ? '顯示總收支與當日收支金額' : '隱藏總收支與當日收支金額');
+        btn.title = hidden ? '顯示金額' : '隱藏金額';
+        btn.innerHTML = hidden
+          ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M2 2l20 20"/></svg>'
+          : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      }
+
+      function toggleBalancePrivacy() {
+        state.hideBalance = !state.hideBalance;
+        try {
+          localStorage.setItem(STORAGE_KEYS.hideBalance, String(state.hideBalance));
+        } catch {
+          // ignore storage quota errors
+        }
+        updateBalancePrivacyBtnUI();
+        renderSummary();
+      }
+
       function renderSummary() {
         let monthIncome = 0;
         let monthExpense = 0;
@@ -9245,9 +9352,15 @@
         const totalOverall = computeTotalOverallBalance();
         const heroBalanceVal = totalOverall !== null ? totalOverall : (monthIncome - monthExpense);
 
-        el.heroBalance.textContent = formatMoney(heroBalanceVal);
-        el.heroIncome.textContent = formatMoney(dayIncome);
-        el.heroExpense.textContent = formatMoney(dayExpense);
+        if (state.hideBalance) {
+          el.heroBalance.innerHTML = buildPrivacyDiamondsHtml(4, 'hero');
+          el.heroIncome.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
+          el.heroExpense.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
+        } else {
+          el.heroBalance.textContent = formatMoney(heroBalanceVal);
+          el.heroIncome.textContent = formatMoney(dayIncome);
+          el.heroExpense.textContent = formatMoney(dayExpense);
+        }
         if (el.heroCount) el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
       }
 
@@ -11745,6 +11858,8 @@
         updateEditModeUI();
         updatePaymentUI();
         updateDateAndMonthUI();
+        updateBalancePrivacyBtnUI();
+        renderSummary();
         renderPendingSyncBanner();
         fetchMonthRecords(state.currentMonth);
         if (Array.isArray(state.pendingTxQueue) && state.pendingTxQueue.length > 0) {
@@ -13173,8 +13288,11 @@
           showMainApp();
         });
 
-        // Settings modal
+        // Settings modal & balance privacy toggle
         el.settingsBtn.addEventListener('click', openSettingsModal);
+        if (el.toggleBalancePrivacyBtn) {
+          el.toggleBalancePrivacyBtn.addEventListener('click', toggleBalancePrivacy);
+        }
         el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
         el.settingsModal.addEventListener('click', (e) => { if (e.target === el.settingsModal) closeSettingsModal(); });
 
