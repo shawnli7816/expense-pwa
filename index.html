@@ -1160,8 +1160,8 @@
       margin-bottom: 2px;
       padding: 0;
       border-radius: 12px;
-      border: 1.5px solid #bfdbfe;
-      background: #eff6ff;
+      border: 1px solid var(--border);
+      background: var(--surface);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -1185,39 +1185,27 @@
       transform: rotate(180deg);
     }
 
+    .rec-pay-header-meta {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rec-pay-header-meta.is-paid {
+      color: #047857;
+      font-weight: 700;
+    }
+
     .rec-pay-card-body {
-      padding: 0 11px 11px;
+      padding: 9px 11px 11px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      border-top: 1px solid rgba(59, 130, 246, 0.18);
-      padding-top: 9px;
-    }
-
-    .rec-pay-card-box.is-paid .rec-pay-card-body {
-      border-top-color: rgba(34, 197, 94, 0.25);
-    }
-
-    .rec-pay-card-box.is-partial {
-      border-color: #fcd34d;
-      background: #fffbeb;
-    }
-
-    .rec-pay-card-box.is-partial .rec-pay-card-title {
-      color: #b45309;
-    }
-
-    .rec-pay-card-box.is-partial .rec-pay-card-body {
-      border-top-color: rgba(245, 158, 11, 0.25);
-    }
-
-    .rec-pay-card-box.is-paid {
-      border-color: #86efac;
-      background: #f0fdf4;
-    }
-
-    .rec-pay-card-box.is-paid .rec-pay-card-title {
-      color: #047857;
+      border-top: 1px solid var(--border);
+      background: var(--surface-muted);
     }
 
     .rec-pay-card-box.is-paid #rec-pay-submit-btn:disabled {
@@ -1313,7 +1301,7 @@
     .rec-pay-card-title {
       font-size: 12.5px;
       font-weight: 800;
-      color: #1e3a8a;
+      color: var(--text);
     }
 
     .rec-pay-grid {
@@ -3826,7 +3814,7 @@
             <button id="rec-pay-card-toggle" class="rec-pay-card-toggle" type="button" aria-expanded="false" aria-controls="rec-pay-card-body">
               <span class="rec-pay-card-title">💳 繳卡費</span>
               <span class="rec-collapse-right">
-                <span id="rec-pay-header-status" class="rec-pay-status-badge is-unpaid tabular">未繳費</span>
+                <span id="rec-pay-header-status" class="rec-pay-header-meta tabular">未繳費</span>
                 <svg class="rec-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m6 9 6 6 6-6"/>
                 </svg>
@@ -9981,10 +9969,10 @@
             const headerParts = [];
             if (payStatus.latestPaidAt) headerParts.push(payStatus.latestPaidAt);
             if (payStatus.latestPaidFrom) headerParts.push(payStatus.latestPaidFrom);
-            el.recPayHeaderStatus.className = 'rec-pay-status-badge is-paid tabular';
-            el.recPayHeaderStatus.textContent = headerParts.length > 0 ? headerParts.join(' · ') : '✓ 已繳費';
+            el.recPayHeaderStatus.className = 'rec-pay-header-meta is-paid tabular';
+            el.recPayHeaderStatus.textContent = headerParts.length > 0 ? headerParts.join(' · ') : '已繳費';
           } else {
-            el.recPayHeaderStatus.className = 'rec-pay-status-badge is-unpaid tabular';
+            el.recPayHeaderStatus.className = 'rec-pay-header-meta tabular';
             el.recPayHeaderStatus.textContent = '未繳費';
           }
         }
