@@ -3204,40 +3204,45 @@
       background: rgba(15, 23, 42, 0.5);
       backdrop-filter: blur(4px);
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      box-sizing: border-box;
     }
-
-    @media (min-width: 520px) { .modal-backdrop { align-items: center; } }
 
     .modal-sheet {
       width: 100%;
       max-width: 450px;
-      max-height: 90dvh;
+      max-height: calc(100vh - 32px);
+      max-height: min(90vh, calc(100dvh - 32px));
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       background: var(--surface);
-      border-radius: 24px;
-      padding: 20px 18px calc(18px + var(--safe-bottom));
+      border-radius: 20px;
+      padding: 18px;
+      margin: 0;
+      box-sizing: border-box;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
       animation: sheetUp 0.2s ease-out;
     }
 
-    #rec-add-tx-modal.modal-backdrop,
-    #rule-modal.modal-backdrop {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+    .acct-excluded-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    #rec-add-tx-modal .modal-sheet,
-    #rule-modal .modal-sheet {
-      max-height: 90vh;
-      max-height: 90dvh;
-      overflow-y: auto;
-      border-radius: 20px;
-      padding: 18px;
+    .acct-note-line {
+      margin-top: 3px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      word-break: break-all;
     }
 
     @keyframes sheetUp {
@@ -4536,6 +4541,23 @@
           </div>
         </div>
 
+        <div id="acct-meta-fields">
+          <div class="input-group" style="flex-direction:row;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;">
+              <span class="field-label" style="margin:0;display:block;">計入總資產／統計</span>
+              <div class="helper-text" style="margin-top:2px;">關閉後，此帳戶不併入首頁「總收支結餘」與現金合計；仍可正常記帳與對帳。</div>
+            </div>
+            <button id="acct-include-total-switch" type="button" class="switch-btn on" role="switch" aria-checked="true" aria-label="計入總資產／統計">
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="acct-note-input">帳戶註記（選填）</label>
+            <input id="acct-note-input" class="text-input" type="text" maxlength="40" placeholder="例：投資本金、備用金、不計入生活費">
+            <div class="helper-text">此設定僅儲存於本機瀏覽器，不會寫入試算表。</div>
+          </div>
+        </div>
+
         <div id="account-error-box" class="inline-error hidden" role="alert"></div>
 
         <div class="modal-actions">
@@ -4638,7 +4660,8 @@
         accountOrderCard: 'account_order_card',
         snapshotCache: 'sh_ledger_swr_cache_v1',
         pendingQueue: 'sh_ledger_pending_tx_queue_v1',
-        lastSyncAt: 'sh_ledger_last_sync_at'
+        lastSyncAt: 'sh_ledger_last_sync_at',
+        accountMeta: 'sh_ledger_account_meta_v1'
       };
 
       const PAY_METHODS = {
@@ -4746,6 +4769,8 @@
         sortingBankAccounts: false,
         sortingCardAccounts: false,
         savingAccountOrder: false,
+        accountMetaByKey: {}, // { [`${type}::${account_name}`]: { includeInTotal, note } }
+        accountFormIncludeInTotal: true,
         accountOrderBankCash: [], // [`${type}::${account_name}`]
         accountOrderCard: [],     // [`card::${account_name}`]
         reconcileAccountType: '', // 'bank' | 'card' | 'cash'
@@ -5080,6 +5105,8 @@
         acctOpeningAdj: document.getElementById('acct-opening-adj'),
         acctStatementDay: document.getElementById('acct-statement-day'),
         acctDueDay: document.getElementById('acct-due-day'),
+        acctIncludeTotalSwitch: document.getElementById('acct-include-total-switch'),
+        acctNoteInput: document.getElementById('acct-note-input'),
         accountErrorBox: document.getElementById('account-error-box'),
         deleteAccountBtn: document.getElementById('delete-account-btn'),
         cancelAccountBtn: document.getElementById('cancel-account-btn'),
@@ -6175,6 +6202,13 @@
         } catch {
           state.reconcileStatesByKey = {};
         }
+        try {
+          const rawMeta = localStorage.getItem(STORAGE_KEYS.accountMeta);
+          const parsedMeta = rawMeta ? JSON.parse(rawMeta) : null;
+          state.accountMetaByKey = (parsedMeta && typeof parsedMeta === 'object' && !Array.isArray(parsedMeta)) ? parsedMeta : {};
+        } catch {
+          state.accountMetaByKey = {};
+        }
         state.collapsedBankAccounts = localStorage.getItem(STORAGE_KEYS.collapsedBankAccounts) === 'true';
         state.collapsedCashAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCashAccounts) === 'true';
         state.collapsedCardAccounts = localStorage.getItem(STORAGE_KEYS.collapsedCardAccounts) === 'true';
@@ -6726,6 +6760,8 @@
         localStorage.removeItem(STORAGE_KEYS.snapshotCache);
         localStorage.removeItem(STORAGE_KEYS.pendingQueue);
         localStorage.removeItem(STORAGE_KEYS.lastSyncAt);
+        localStorage.removeItem(STORAGE_KEYS.accountMeta);
+        state.accountMetaByKey = {};
         state.apiUrl = '';
         state.token = '';
         state.records = [];
@@ -6938,6 +6974,73 @@
 
       function makeAccountKey(type, accountName) {
         return `${normalizeAccountType(type)}::${String(accountName || '').trim()}`;
+      }
+
+      // Account-level meta (localStorage only): include-in-total flag + short note.
+      function getAccountMeta(accountKey) {
+        const m = state.accountMetaByKey && accountKey ? state.accountMetaByKey[accountKey] : null;
+        return {
+          includeInTotal: !(m && m.includeInTotal === false),
+          note: (m && typeof m.note === 'string') ? m.note : ''
+        };
+      }
+
+      function isAccountIncludedInTotal(acc) {
+        if (!acc) return true;
+        return getAccountMeta(acc.account_key || makeAccountKey(acc.type, acc.account_name)).includeInTotal;
+      }
+
+      function persistAccountMeta() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.accountMeta, JSON.stringify(state.accountMetaByKey || {}));
+        } catch (err) {
+          console.warn('persistAccountMeta failed:', err);
+        }
+      }
+
+      function saveAccountMeta(accountKey, meta) {
+        if (!accountKey) return;
+        if (!state.accountMetaByKey || typeof state.accountMetaByKey !== 'object') state.accountMetaByKey = {};
+        const includeInTotal = meta ? meta.includeInTotal !== false : true;
+        const note = meta && typeof meta.note === 'string' ? meta.note.trim().slice(0, 40) : '';
+        if (includeInTotal && !note) {
+          delete state.accountMetaByKey[accountKey];
+        } else {
+          state.accountMetaByKey[accountKey] = { includeInTotal, note };
+        }
+        persistAccountMeta();
+      }
+
+      function renameAccountMetaKey(oldKey, newKey) {
+        if (!oldKey || !newKey || oldKey === newKey) return;
+        if (state.accountMetaByKey && state.accountMetaByKey[oldKey]) {
+          state.accountMetaByKey[newKey] = state.accountMetaByKey[oldKey];
+          delete state.accountMetaByKey[oldKey];
+          persistAccountMeta();
+        }
+      }
+
+      function deleteAccountMetaKey(accountKey) {
+        if (state.accountMetaByKey && accountKey && state.accountMetaByKey[accountKey]) {
+          delete state.accountMetaByKey[accountKey];
+          persistAccountMeta();
+        }
+      }
+
+      function renderAccountMetaBadgesHtml(acc) {
+        const meta = getAccountMeta(acc.account_key);
+        return meta.includeInTotal ? '' : '<span class="acct-excluded-tag" title="不計入總資產／統計">不計入</span>';
+      }
+
+      function renderAccountMetaNoteHtml(acc) {
+        const meta = getAccountMeta(acc.account_key);
+        return meta.note ? `<div class="acct-note-line">📝 ${escapeHtml(meta.note)}</div>` : '';
+      }
+
+      function setAccountFormIncludeInTotal(on) {
+        state.accountFormIncludeInTotal = Boolean(on);
+        el.acctIncludeTotalSwitch.classList.toggle('on', state.accountFormIncludeInTotal);
+        el.acctIncludeTotalSwitch.setAttribute('aria-checked', String(state.accountFormIncludeInTotal));
       }
 
       function findAccountByKey(keyOrType, maybeName = '') {
@@ -8447,6 +8550,7 @@
               <div class="drawer-acct-name">
                 <span>${getAccountTypeIcon(acc.type)}</span>
                 <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(acc.account_name)}</span>
+                ${renderAccountMetaBadgesHtml(acc)}
               </div>
               <div class="drawer-acct-right">
                 <span class="drawer-acct-bal ${isNeg ? 'negative' : ''} tabular">${formatMoney(metrics.balance)}</span>
@@ -8454,6 +8558,7 @@
               </div>
             </div>
             <div class="drawer-acct-sub tabular">${escapeHtml(detailParts.join(' · '))}</div>
+            ${renderAccountMetaNoteHtml(acc)}
           </div>
         `;
       }
@@ -8461,7 +8566,7 @@
       function renderDrawerAccountOverview() {
         // Block 1 (Top): Cash Accounts (with balance total pill, no sort button)
         const cashAccounts = getSortedAccountsByType('cash');
-        const totalCash = cashAccounts.reduce((sum, a) => sum + getDisplayLiquidAccountMetrics(a).balance, 0);
+        const totalCash = cashAccounts.reduce((sum, a) => sum + (isAccountIncludedInTotal(a) ? getDisplayLiquidAccountMetrics(a).balance : 0), 0);
         el.drawerCashCount.textContent = String(cashAccounts.length);
         el.drawerCashTotal.textContent = formatMoney(totalCash);
 
@@ -8570,6 +8675,7 @@
                   <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
                     <span class="credit-bank-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💳 ${escapeHtml(card.account_name)}</span>
                     ${bankBadgeHtml}
+                    ${renderAccountMetaBadgesHtml(card)}
                   </div>
                   ${cardActionHtml}
                 </div>
@@ -8584,6 +8690,7 @@
                   <span style="font-size:12px;font-weight:600;color:${remaining < 0 ? 'var(--expense)' : '#059669'};">剩餘 ${formatMoney(remaining)}</span>
                 </div>
                 ${cycleHtml}
+                ${renderAccountMetaNoteHtml(card)}
               </div>
             `;
           }).join('');
@@ -9045,6 +9152,7 @@
         let totalLiquidBalance = 0;
         let totalCardNetUsed = 0;
         for (const acc of state.accounts) {
+          if (!isAccountIncludedInTotal(acc)) continue;
           if (acc.type === 'card') {
             const { adjustedUsed } = getCardCreditMetrics(acc);
             const cardIncome = Number(acc.total_income) || 0;
@@ -11438,6 +11546,8 @@
         el.acctOpeningAdj.value = '0';
         el.acctStatementDay.value = '';
         el.acctDueDay.value = '';
+        setAccountFormIncludeInTotal(true);
+        el.acctNoteInput.value = '';
         populateCardBankSelect('');
         setAccountFormType(defaultType);
         el.deleteAccountBtn.classList.add('hidden');
@@ -11456,6 +11566,11 @@
         el.acctOpeningAdj.value = account.type === 'card' ? (account.opening_adjustment || 0) : '0';
         el.acctStatementDay.value = account.statement_day || '';
         el.acctDueDay.value = account.payment_due_day || '';
+        {
+          const meta = getAccountMeta(account.account_key || makeAccountKey(account.type, account.account_name));
+          setAccountFormIncludeInTotal(meta.includeInTotal);
+          el.acctNoteInput.value = meta.note;
+        }
         populateCardBankSelect(account.bank_name || '');
         setAccountFormType(account.type);
         el.deleteAccountBtn.classList.remove('hidden');
@@ -11482,6 +11597,7 @@
                 <span>${getAccountTypeIcon(acc.type)}</span>
                 <span class="acct-mgr-name">${escapeHtml(acc.account_name)}</span>
                 <span class="account-type-tag ${acc.type}">${getAccountTypeLabel(acc.type)}</span>
+                ${renderAccountMetaBadgesHtml(acc)}
               </div>
               <span class="tabular" style="font-size:12px;font-weight:700;color:var(--text-secondary);white-space:nowrap;">
                 ${escapeHtml(rightText)}
@@ -11533,6 +11649,7 @@
           if (!result || result.ok !== true) {
             throw new Error(`[deleteAccount] ${result && result.error ? result.error : '後端未確認刪除成功'}`);
           }
+          deleteAccountMetaKey(makeAccountKey(originalType, originalName));
           closeAccountModal();
           showToast(`已刪除${typeLabel}「${originalName}」`, 'success');
           await fetchMonthRecords(state.currentMonth);
@@ -13110,6 +13227,10 @@
           btn.addEventListener('click', () => setAccountFormType(btn.dataset.acctType));
         });
 
+        el.acctIncludeTotalSwitch.addEventListener('click', () => {
+          setAccountFormIncludeInTotal(!state.accountFormIncludeInTotal);
+        });
+
         el.acctBankSelect.addEventListener('change', () => {
           updateCardBankCustomUI();
           if (el.acctBankSelect.value === '__new__') {
@@ -13216,6 +13337,16 @@
             }
             if (originalName && originalName !== accountName) {
               invalidateDrawerMonthCache('all');
+            }
+            {
+              const newMetaKey = makeAccountKey(type, accountName);
+              if (originalName) {
+                renameAccountMetaKey(makeAccountKey(originalType || type, originalName), newMetaKey);
+              }
+              saveAccountMeta(newMetaKey, {
+                includeInTotal: state.accountFormIncludeInTotal,
+                note: el.acctNoteInput.value
+              });
             }
             closeAccountModal();
             showToast(originalName ? '已更新帳戶' : '已新增帳戶', 'success');
