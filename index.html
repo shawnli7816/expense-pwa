@@ -6308,7 +6308,6 @@
         el.drawerPanels.forEach((panel) => {
           panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
         });
-        resetDrawerScrollTop(true);
         if (tabName === 'chart') {
           ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
         } else if (tabName === 'records') {
