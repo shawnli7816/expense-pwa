@@ -327,6 +327,7 @@
       min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
+      overflow-anchor: none;
       touch-action: pan-y;
       padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
       -webkit-overflow-scrolling: touch;
@@ -5070,6 +5071,8 @@
         drawerOpen: false,
         activeDrawerTab: 'accounts', // 'accounts' | 'chart' | 'records' | 'rules' | 'reconcile'
         drawerTabScrollMap: {}, // { [tabName]: scrollTop }
+        drawerScrollRestoreSeq: 0,
+        restoringDrawerScroll: false,
         drawerChartMonth: '',
         drawerRecordsMonth: '',
         drawerMonthCache: {}, // { [YYYY-MM]: Array<Record> }
@@ -6275,6 +6278,8 @@
       }
 
       function resetDrawerScrollTop(withRaf = false) {
+        state.drawerScrollRestoreSeq += 1;
+        state.restoringDrawerScroll = false;
         const applyZero = () => {
           const targets = [el.sideDrawer, el.drawerBody];
           if (el.drawerBody) {
@@ -6292,17 +6297,19 @@
         if (withRaf && typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(() => {
             applyZero();
+            requestAnimationFrame(applyZero);
           });
         }
       }
 
       function setDrawerTab(tabName) {
-        closeCustomSelectMenu();
-        ensureDrawerMonthDefaults();
         const prevTab = state.activeDrawerTab;
-        if (state.drawerOpen && prevTab && prevTab !== tabName && el.drawerBody) {
+        if (state.drawerOpen && prevTab === tabName) return;
+        if (state.drawerOpen && prevTab && el.drawerBody) {
           state.drawerTabScrollMap[prevTab] = el.drawerBody.scrollTop;
         }
+        closeCustomSelectMenu();
+        ensureDrawerMonthDefaults();
         state.activeDrawerTab = tabName;
         let activeBtn = null;
         el.drawerTabBtns.forEach((btn) => {
@@ -6311,7 +6318,12 @@
           btn.setAttribute('aria-selected', String(active));
           if (active) activeBtn = btn;
         });
-        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+        if (
+          activeBtn
+          && activeBtn.parentElement
+          && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth
+          && typeof activeBtn.scrollIntoView === 'function'
+        ) {
           try {
             activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
           } catch {
@@ -6321,6 +6333,7 @@
         el.drawerPanels.forEach((panel) => {
           panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
         });
+
         let loadPromise = null;
         if (tabName === 'chart') {
           loadPromise = ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
@@ -6330,20 +6343,55 @@
           ensureReconcileInitialized();
           loadPromise = loadReconcileRecords();
         }
+
+        // 開啟 Drawer 期間切頁：等待新分頁 DOM 完整撐開後再於雙層 rAF + setTimeout(0) 還原記憶捲動位置
+        if (!state.drawerOpen) return;
         const targetTop = Number(state.drawerTabScrollMap[tabName]) || 0;
-        const restoreScroll = () => {
-          if (state.activeDrawerTab === tabName) {
-            setDrawerScrollTopImmediate(targetTop);
+        const restoreSeq = ++state.drawerScrollRestoreSeq;
+        state.restoringDrawerScroll = true;
+
+        const applyRestore = () => {
+          if (restoreSeq !== state.drawerScrollRestoreSeq || state.activeDrawerTab !== tabName || !state.drawerOpen) {
+            return;
+          }
+          if (el.drawerBody) void el.drawerBody.offsetHeight;
+          setDrawerScrollTopImmediate(targetTop);
+        };
+
+        const finishRestore = () => {
+          if (restoreSeq === state.drawerScrollRestoreSeq) {
+            state.restoringDrawerScroll = false;
           }
         };
-        restoreScroll();
+
+        applyRestore();
         if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(restoreScroll);
+          requestAnimationFrame(() => {
+            applyRestore();
+            requestAnimationFrame(() => {
+              applyRestore();
+              finishRestore();
+            });
+          });
+        } else {
+          finishRestore();
         }
+        setTimeout(() => {
+          applyRestore();
+        }, 0);
+
         if (targetTop > 0 && loadPromise && typeof loadPromise.then === 'function') {
           loadPromise.then(() => {
-            if (state.activeDrawerTab === tabName && state.drawerOpen && el.drawerBody && el.drawerBody.scrollTop === 0) {
-              requestAnimationFrame(restoreScroll);
+            if (restoreSeq !== state.drawerScrollRestoreSeq || state.activeDrawerTab !== tabName || !state.drawerOpen) {
+              return;
+            }
+            if (typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(() => {
+                applyRestore();
+                requestAnimationFrame(applyRestore);
+              });
+            } else {
+              applyRestore();
             }
           }).catch(() => {});
         }
@@ -13139,6 +13187,13 @@
         el.drawerTabBtns.forEach((btn) => {
           btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
         });
+        if (el.drawerBody) {
+          el.drawerBody.addEventListener('scroll', () => {
+            if (state.drawerOpen && !state.restoringDrawerScroll && state.activeDrawerTab) {
+              state.drawerTabScrollMap[state.activeDrawerTab] = el.drawerBody.scrollTop;
+            }
+          }, { passive: true });
+        }
         bindDrawerSwipeGesture();
 
         el.shortcutBtns.forEach((btn) => {
