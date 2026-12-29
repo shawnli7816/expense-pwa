@@ -257,8 +257,7 @@
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
       display: flex;
       flex-direction: column;
-      overflow-x: hidden;
-      overflow-y: auto;
+      overflow: hidden;
       touch-action: pan-y;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -324,12 +323,14 @@
     }
 
     .drawer-body {
-      flex: 1;
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
       touch-action: pan-y;
       padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
     }
 
     .drawer-panel {
@@ -6264,6 +6265,28 @@
         }
       }
 
+      function resetDrawerScrollTop(withRaf = false) {
+        const applyZero = () => {
+          const targets = [el.sideDrawer, el.drawerBody];
+          if (el.drawerBody) {
+            el.drawerBody.querySelectorAll('.drawer-panel').forEach((p) => targets.push(p));
+          }
+          for (const node of targets) {
+            if (!node) continue;
+            const prevBehavior = node.style.scrollBehavior;
+            node.style.scrollBehavior = 'auto';
+            node.scrollTop = 0;
+            node.style.scrollBehavior = prevBehavior;
+          }
+        };
+        applyZero();
+        if (withRaf && typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            applyZero();
+          });
+        }
+      }
+
       function setDrawerTab(tabName) {
         closeCustomSelectMenu();
         ensureDrawerMonthDefaults();
@@ -6285,6 +6308,7 @@
         el.drawerPanels.forEach((panel) => {
           panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
         });
+        resetDrawerScrollTop(true);
         if (tabName === 'chart') {
           ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
         } else if (tabName === 'records') {
@@ -6496,12 +6520,14 @@
         ensureDrawerMonthDefaults();
         if (tabName) setDrawerTab(tabName);
         else updateDrawerMonthBarsUI();
+        resetDrawerScrollTop(false);
         state.drawerOpen = true;
         el.drawerBackdrop.classList.add('open');
         el.sideDrawer.classList.add('open');
         el.sideDrawer.setAttribute('aria-hidden', 'false');
         el.drawerOpenBtn.setAttribute('aria-expanded', 'true');
         document.body.classList.add('drawer-open');
+        resetDrawerScrollTop(true);
         if (!wasOpen && !(window.history && window.history.state && window.history.state.shMenuOpen)) {
           try {
             window.history.pushState({ shMenuOpen: true }, '', window.location.href);
@@ -6515,6 +6541,7 @@
         closeCustomSelectMenu();
         const fromPopstate = Boolean(opts && opts.fromPopstate);
         if (!state.drawerOpen) return;
+        resetDrawerScrollTop(false);
         state.drawerOpen = false;
         el.drawerBackdrop.classList.remove('open');
         el.sideDrawer.classList.remove('open');
