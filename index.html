@@ -3312,13 +3312,13 @@
       position: fixed;
       inset: 0;
       z-index: 65;
-      background: rgba(15, 23, 42, 0.5);
-      backdrop-filter: blur(4px);
+      background: rgba(15, 23, 42, 0.52);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
       box-sizing: border-box;
+      animation: modalFadeIn 0.14s ease-out;
     }
 
     #inst-redist-modal.modal-backdrop {
@@ -3340,7 +3340,6 @@
       margin: 0;
       box-sizing: border-box;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
-      animation: sheetUp 0.2s ease-out;
     }
 
     .acct-meta-hint {
@@ -3394,9 +3393,13 @@
       word-break: break-all;
     }
 
-    @keyframes sheetUp {
-      from { transform: translateY(18px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+    @keyframes modalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .modal-backdrop { animation: none; }
     }
 
     .modal-header {
@@ -11233,6 +11236,18 @@
         }
       }
 
+      function showModalSmooth(modalEl) {
+        if (!modalEl) return;
+        if (typeof syncCustomSelectTrigger === 'function') {
+          modalEl.querySelectorAll('select').forEach((sel) => syncCustomSelectTrigger(sel));
+        }
+        const body = modalEl.querySelector('.modal-body');
+        if (body) body.scrollTop = 0;
+        if (modalEl.classList.contains('hidden')) {
+          modalEl.classList.remove('hidden');
+        }
+      }
+
       function openUnmarkPaidModal() {
         const { acctObj, accountKey, periodKey, stateKey } = getCurrentReconcileContext();
         if (!acctObj || acctObj.type !== 'card' || !stateKey) return;
@@ -11278,7 +11293,7 @@
 
         el.confirmUnmarkPaidBtn.disabled = false;
         el.confirmUnmarkPaidBtn.textContent = txId ? '確認取消並刪帳' : '確認取消標記';
-        el.unmarkPaidModal.classList.remove('hidden');
+        showModalSmooth(el.unmarkPaidModal);
       }
 
       function closeUnmarkPaidModal() {
@@ -11463,7 +11478,7 @@
         `;
         el.instRedistTotal.value = suggestedRemaining;
         updateRedistPreview();
-        el.instRedistModal.classList.remove('hidden');
+        showModalSmooth(el.instRedistModal);
       }
 
       function closeInstRedistModal() {
@@ -11602,7 +11617,7 @@
           el.recAddContextHint.classList.add('hidden');
         }
 
-        el.recAddTxModal.classList.remove('hidden');
+        showModalSmooth(el.recAddTxModal);
       }
 
       function closeRecAddTxModal() {
@@ -11920,7 +11935,7 @@
           el.editTxContextHint.classList.add('hidden');
         }
 
-        el.editTxModal.classList.remove('hidden');
+        showModalSmooth(el.editTxModal);
       }
 
       function closeEditTxModal() {
@@ -12262,7 +12277,7 @@
           el.ruleNoteInput.value = '';
           setRuleEnabledSwitch(true);
         }
-        el.ruleModal.classList.remove('hidden');
+        showModalSmooth(el.ruleModal);
       }
 
       function closeRuleModal() {
@@ -12416,7 +12431,7 @@
         }
         if (existing) fillAccountForm(existing);
         else resetAccountForm(defaultNewType);
-        el.accountModal.classList.remove('hidden');
+        showModalSmooth(el.accountModal);
       }
 
       async function executeDeleteAccount() {
@@ -12495,7 +12510,7 @@
       function openSettingsModal() {
         el.settingsUrl.value = state.apiUrl;
         el.settingsToken.value = state.token;
-        el.settingsModal.classList.remove('hidden');
+        showModalSmooth(el.settingsModal);
       }
 
       function closeSettingsModal() { el.settingsModal.classList.add('hidden'); }
@@ -12524,7 +12539,7 @@
 
         el.deleteSingleActions.classList.toggle('hidden', isGroup);
         el.deleteGroupActions.classList.toggle('hidden', !isGroup);
-        el.deleteModal.classList.remove('hidden');
+        showModalSmooth(el.deleteModal);
       }
 
       function closeDeleteModal() {
