@@ -2077,15 +2077,22 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      min-height: 40px;
       margin: 2px 0 16px;
+      padding: 0;
       position: relative;
       z-index: 1;
     }
 
     .balance-row .day-title-group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       align-self: center;
       flex-shrink: 0;
-      line-height: 1.2;
+      line-height: 1;
+      margin: 0;
+      padding: 0;
     }
 
     .balance-value-group {
@@ -2093,7 +2100,8 @@
       align-items: center;
       justify-content: flex-end;
       gap: 8px;
-      margin-left: auto;
+      margin: 0 0 0 auto;
+      padding: 0;
       min-width: 0;
       flex: 0 1 auto;
     }
@@ -2101,17 +2109,28 @@
     .balance-amount {
       display: inline-flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: center;
       font-size: 38px;
       font-weight: 800;
       letter-spacing: -0.025em;
-      line-height: 1.1;
-      min-height: 42px;
+      line-height: 1;
+      height: 40px;
+      min-height: 40px;
+      margin: 0;
+      padding: 0;
       text-align: right;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .balance-amount:not(.is-masked) {
+      transform: translateY(1.5px);
+    }
+
+    .balance-amount.is-masked {
+      transform: none;
     }
 
     .balance-privacy-btn {
@@ -2121,6 +2140,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      line-height: 1;
       flex-shrink: 0;
       align-self: center;
       margin: 0;
@@ -2129,6 +2149,10 @@
       border: 1px solid rgba(255, 255, 255, 0.24);
       color: rgba(255, 255, 255, 0.92);
       transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .balance-privacy-btn svg {
+      display: block;
     }
 
     .balance-privacy-btn:active {
@@ -2145,14 +2169,15 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      line-height: 1.1;
+      line-height: 1;
       color: inherit;
     }
 
     .privacy-mask.hero {
       gap: 6px;
-      min-height: 42px;
-      line-height: 1.1;
+      height: 40px;
+      min-height: 40px;
+      line-height: 1;
     }
 
     .privacy-mask.hero svg {
@@ -3295,6 +3320,10 @@
       justify-content: center;
       padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
       box-sizing: border-box;
+    }
+
+    #inst-redist-modal.modal-backdrop {
+      z-index: 70;
     }
 
     .modal-sheet {
@@ -4470,6 +4499,108 @@
     </div>
   </div>
 
+  <!-- Shared In-Place Edit Transaction Modal (for Drawer 收支明細 & 對帳) -->
+  <div id="edit-tx-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-tx-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="edit-tx-modal-title" class="modal-title">編輯帳務</h2>
+        <button id="close-edit-tx-modal-btn" class="icon-btn" type="button" aria-label="關閉編輯帳務">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="edit-tx-context-hint" class="rec-add-context-hint hidden"></div>
+
+      <form id="edit-tx-form" novalidate>
+        <div class="form-2col">
+          <div class="input-group">
+            <label class="field-label" for="edit-tx-type-select">收支類型</label>
+            <select id="edit-tx-type-select" class="select-input">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+              <option value="transfer">轉帳</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="edit-tx-amount-input">金額（NT$）</label>
+            <input id="edit-tx-amount-input" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="0" required style="height:40px;">
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="edit-tx-date-input">日期</label>
+          <div class="date-picker-row">
+            <input id="edit-tx-date-input" class="text-input tabular" type="date" required style="height:40px;">
+            <button id="edit-tx-date-today-btn" class="date-today-btn" type="button" style="height:40px;">今天</button>
+          </div>
+        </div>
+
+        <div id="edit-tx-normal-fields">
+          <div class="form-2col">
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-pay-select">支付方式</label>
+              <select id="edit-tx-pay-select" class="select-input">
+                <option value="cash">💵 現金</option>
+                <option value="bank">🏦 銀行轉帳</option>
+                <option value="card">💳 信用卡</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-account-select">帳戶</label>
+              <select id="edit-tx-account-select" class="select-input"></select>
+            </div>
+          </div>
+
+          <div class="form-2col">
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-cat-select">主分類</label>
+              <select id="edit-tx-cat-select" class="select-input"></select>
+            </div>
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-subcat-select">細分項（選填）</label>
+              <select id="edit-tx-subcat-select" class="select-input"></select>
+            </div>
+          </div>
+
+          <div id="edit-tx-cat-custom-wrap" class="input-group hidden">
+            <input id="edit-tx-cat-custom" class="text-input" type="text" maxlength="20" placeholder="輸入自訂主分類" style="height:40px;">
+          </div>
+
+          <div id="edit-tx-subcat-custom-wrap" class="input-group hidden">
+            <input id="edit-tx-subcat-custom" class="text-input" type="text" maxlength="20" placeholder="輸入自訂細分項" style="height:40px;">
+          </div>
+        </div>
+
+        <div id="edit-tx-transfer-fields" class="hidden">
+          <div class="form-2col">
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-from-select">轉出帳戶</label>
+              <select id="edit-tx-from-select" class="select-input"></select>
+            </div>
+            <div class="input-group">
+              <label class="field-label" for="edit-tx-to-select">轉入帳戶</label>
+              <select id="edit-tx-to-select" class="select-input"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="edit-tx-note-input">備註</label>
+          <input id="edit-tx-note-input" class="text-input" type="text" maxlength="100" placeholder="選填" style="height:40px;">
+        </div>
+
+        <div id="edit-tx-error-box" class="inline-error hidden" role="alert"></div>
+
+        <div class="modal-actions">
+          <button id="cancel-edit-tx-btn" type="button" class="secondary-btn">取消</button>
+          <button id="save-edit-tx-btn" type="submit" class="primary-btn" style="height:44px;border-radius:12px;">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Recurring Rule Add/Edit Modal -->
   <div id="rule-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title">
     <div class="modal-sheet">
@@ -4928,6 +5059,9 @@
         reconcilePayBoxOpen: false,
         reconcileDateRangeOpen: false,
         reconcileAddTxSaving: false,
+        editTxModalRecord: null,
+        editTxModalSourceTab: '',
+        editTxModalSaving: false,
         accountFormType: 'bank',
         ruleEnabled: true,
         editingRuleOriginal: null,
@@ -5187,6 +5321,32 @@
         recAddErrorBox: document.getElementById('rec-add-error-box'),
         cancelRecAddBtn: document.getElementById('cancel-rec-add-btn'),
         saveRecAddBtn: document.getElementById('save-rec-add-btn'),
+
+        editTxModal: document.getElementById('edit-tx-modal'),
+        editTxModalTitle: document.getElementById('edit-tx-modal-title'),
+        closeEditTxModalBtn: document.getElementById('close-edit-tx-modal-btn'),
+        editTxContextHint: document.getElementById('edit-tx-context-hint'),
+        editTxForm: document.getElementById('edit-tx-form'),
+        editTxTypeSelect: document.getElementById('edit-tx-type-select'),
+        editTxAmountInput: document.getElementById('edit-tx-amount-input'),
+        editTxDateInput: document.getElementById('edit-tx-date-input'),
+        editTxDateTodayBtn: document.getElementById('edit-tx-date-today-btn'),
+        editTxNormalFields: document.getElementById('edit-tx-normal-fields'),
+        editTxPaySelect: document.getElementById('edit-tx-pay-select'),
+        editTxAccountSelect: document.getElementById('edit-tx-account-select'),
+        editTxCatSelect: document.getElementById('edit-tx-cat-select'),
+        editTxSubcatSelect: document.getElementById('edit-tx-subcat-select'),
+        editTxCatCustomWrap: document.getElementById('edit-tx-cat-custom-wrap'),
+        editTxCatCustom: document.getElementById('edit-tx-cat-custom'),
+        editTxSubcatCustomWrap: document.getElementById('edit-tx-subcat-custom-wrap'),
+        editTxSubcatCustom: document.getElementById('edit-tx-subcat-custom'),
+        editTxTransferFields: document.getElementById('edit-tx-transfer-fields'),
+        editTxFromSelect: document.getElementById('edit-tx-from-select'),
+        editTxToSelect: document.getElementById('edit-tx-to-select'),
+        editTxNoteInput: document.getElementById('edit-tx-note-input'),
+        editTxErrorBox: document.getElementById('edit-tx-error-box'),
+        cancelEditTxBtn: document.getElementById('cancel-edit-tx-btn'),
+        saveEditTxBtn: document.getElementById('save-edit-tx-btn'),
 
         ruleModal: document.getElementById('rule-modal'),
         ruleModalTitle: document.getElementById('rule-modal-title'),
@@ -9335,7 +9495,7 @@
         btn.setAttribute('aria-label', hidden ? '顯示總收支與當日收支金額' : '隱藏總收支與當日收支金額');
         btn.title = hidden ? '顯示金額' : '隱藏金額';
         btn.innerHTML = hidden
-          ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8a10.645 10.645 0 0 0 20 0"/><path d="m4 15 1.726-2.05"/><path d="m9 18 .722-3.25"/><path d="m15 18-.722-3.25"/><path d="m20 15-1.726-2.05"/></svg>'
+          ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7a10.645 10.645 0 0 0 20 0"/><path d="m4 14 1.726-2.05"/><path d="m9 17 .722-3.25"/><path d="m15 17-.722-3.25"/><path d="m20 14-1.726-2.05"/></svg>'
           : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
       }
 
@@ -9372,6 +9532,7 @@
         const totalOverall = computeTotalOverallBalance();
         const heroBalanceVal = totalOverall !== null ? totalOverall : (monthIncome - monthExpense);
 
+        el.heroBalance.classList.toggle('is-masked', Boolean(state.hideBalance));
         if (state.hideBalance) {
           el.heroBalance.innerHTML = buildPrivacyDiamondsHtml(4, 'hero');
           el.heroIncome.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
@@ -11510,6 +11671,396 @@
         }
       }
 
+      // Shared In-Place Edit Transaction Modal Helpers (Drawer 收支明細 & 對帳)
+      function populateEditTxCategoryOptions(type, selectedCat = '', selectedSub = '') {
+        const list = CATEGORIES[type] || CATEGORIES.expense;
+        let html = list.map((c) => `<option value="${escapeHtml(c.name)}">${c.icon} ${escapeHtml(c.name)}</option>`).join('');
+        html += `<option value="__custom__">＋ 自訂主分類...</option>`;
+        el.editTxCatSelect.innerHTML = html;
+        const trimmedCat = String(selectedCat || '').trim();
+        if (trimmedCat && list.some((c) => c.name === trimmedCat)) {
+          el.editTxCatSelect.value = trimmedCat;
+          el.editTxCatCustomWrap.classList.add('hidden');
+          el.editTxCatCustom.value = '';
+        } else if (trimmedCat) {
+          el.editTxCatSelect.value = '__custom__';
+          el.editTxCatCustomWrap.classList.remove('hidden');
+          el.editTxCatCustom.value = trimmedCat;
+        } else {
+          el.editTxCatSelect.value = list[0].name;
+          el.editTxCatCustomWrap.classList.add('hidden');
+          el.editTxCatCustom.value = '';
+        }
+        const effectiveCat = el.editTxCatSelect.value === '__custom__'
+          ? el.editTxCatCustom.value.trim()
+          : el.editTxCatSelect.value;
+        populateEditTxSubcatOptions(type, effectiveCat, selectedSub);
+      }
+
+      function populateEditTxSubcatOptions(type, category, selectedSub = '') {
+        const def = getCategoryDef(category, type);
+        const subs = def && Array.isArray(def.subs) ? def.subs : [];
+        const trimmedSub = String(selectedSub || '').trim();
+        let html = `<option value="">不選</option>`;
+        for (const s of subs) {
+          html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
+        }
+        html += `<option value="__custom__">＋ 自訂細分項...</option>`;
+        el.editTxSubcatSelect.innerHTML = html;
+        if (trimmedSub && subs.includes(trimmedSub)) {
+          el.editTxSubcatSelect.value = trimmedSub;
+          el.editTxSubcatCustomWrap.classList.add('hidden');
+          el.editTxSubcatCustom.value = '';
+        } else if (trimmedSub) {
+          el.editTxSubcatSelect.value = '__custom__';
+          el.editTxSubcatCustomWrap.classList.remove('hidden');
+          el.editTxSubcatCustom.value = trimmedSub;
+        } else {
+          el.editTxSubcatSelect.value = '';
+          el.editTxSubcatCustomWrap.classList.add('hidden');
+          el.editTxSubcatCustom.value = '';
+        }
+      }
+
+      function populateEditTxAccountOptions(payType, selectedAcct = '') {
+        const normType = payType === 'card' ? 'card' : (payType === 'bank' ? 'bank' : 'cash');
+        const list = getSortedAccountsByType(normType);
+        let html = '';
+        if (list.length > 0) {
+          for (const acc of list) {
+            html += `<option value="${escapeHtml(acc.account_name)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)}</option>`;
+          }
+        } else if (normType === 'cash') {
+          html += `<option value="現金">💵 現金</option>`;
+        } else {
+          html += `<option value="">尚無對應帳戶</option>`;
+        }
+        if (selectedAcct && !list.some((a) => a.account_name === selectedAcct) && !(normType === 'cash' && selectedAcct === '現金')) {
+          html += `<option value="${escapeHtml(selectedAcct)}">${getAccountTypeIcon(normType)} ${escapeHtml(selectedAcct)}</option>`;
+        }
+        el.editTxAccountSelect.innerHTML = html;
+        if (selectedAcct) {
+          el.editTxAccountSelect.value = selectedAcct;
+        } else if (list[0]) {
+          el.editTxAccountSelect.value = list[0].account_name;
+        } else if (normType === 'cash') {
+          el.editTxAccountSelect.value = '現金';
+        }
+      }
+
+      function parseAccountKeyValue(val) {
+        const raw = String(val || '');
+        const sep = raw.indexOf('::');
+        if (sep === -1) return { type: '', name: raw.trim() };
+        return { type: raw.slice(0, sep).trim(), name: raw.slice(sep + 2).trim() };
+      }
+
+      function populateEditTxTransferAccounts(selectedFromName = '', selectedToName = '', origRecord = null) {
+        const banks = getSortedAccountsByType('bank');
+        const cashes = getSortedAccountsByType('cash');
+        const cards = getSortedAccountsByType('card');
+        const fromList = [...banks, ...cashes];
+        const toList = [...banks, ...cashes, ...cards];
+
+        const resolveKey = (list, name, preferCard) => {
+          const clean = String(name || '').trim();
+          if (!clean) return '';
+          if (preferCard) {
+            const cardMatch = list.find((a) => a.type === 'card' && a.account_name === clean);
+            if (cardMatch) return cardMatch.account_key;
+          }
+          const liquidMatch = list.find((a) => a.type !== 'card' && a.account_name === clean);
+          if (liquidMatch) return liquidMatch.account_key;
+          const anyMatch = list.find((a) => a.account_name === clean);
+          return anyMatch ? anyMatch.account_key : `::${clean}`;
+        };
+
+        const fromKey = resolveKey(fromList, selectedFromName, false);
+        const noteText = String((origRecord && origRecord.note) || '');
+        const preferToCard = Boolean(
+          (selectedFromName && selectedToName && selectedFromName === selectedToName)
+          || /繳卡費|卡費|信用卡/.test(noteText)
+        );
+        const toKey = resolveKey(toList, selectedToName, preferToCard);
+
+        const buildOpts = (list, placeholder, extraKey, extraName) => {
+          let html = `<option value="">${escapeHtml(placeholder)}</option>`;
+          for (const acc of list) {
+            const typeTag = acc.type === 'card' ? '（信用卡）' : (acc.type === 'bank' ? '（銀行）' : '（現金）');
+            html += `<option value="${escapeHtml(acc.account_key)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)}${typeTag}</option>`;
+          }
+          if (extraKey && extraName && !list.some((a) => a.account_key === extraKey)) {
+            html += `<option value="${escapeHtml(extraKey)}">${escapeHtml(extraName)}（原紀錄）</option>`;
+          }
+          return html;
+        };
+
+        el.editTxFromSelect.innerHTML = buildOpts(fromList, '選擇轉出帳戶', fromKey, selectedFromName);
+        el.editTxToSelect.innerHTML = buildOpts(toList, '選擇轉入帳戶', toKey, selectedToName);
+
+        if (fromKey) el.editTxFromSelect.value = fromKey;
+        else if (fromList[0]) el.editTxFromSelect.value = fromList[0].account_key;
+
+        if (toKey) el.editTxToSelect.value = toKey;
+        else if (toList[1]) el.editTxToSelect.value = toList[1].account_key;
+        else if (toList[0]) el.editTxToSelect.value = toList[0].account_key;
+      }
+
+      function updateEditTxModalModeUI() {
+        const isTransfer = el.editTxTypeSelect.value === 'transfer';
+        el.editTxNormalFields.classList.toggle('hidden', isTransfer);
+        el.editTxTransferFields.classList.toggle('hidden', !isTransfer);
+      }
+
+      function openEditTxModal(record, opts = {}) {
+        if (!record) return;
+        if (!state.apiUrl || !state.token) {
+          showToast('請先完成後端連線設定', 'error');
+          return;
+        }
+        if (record._pending || String(record.id).startsWith('pending_')) {
+          showToast('此筆尚在背景同步中，同步完成後即可編輯', 'info');
+          return;
+        }
+
+        state.editTxModalRecord = { ...record };
+        state.editTxModalSourceTab = (opts && opts.sourceTab) || state.activeDrawerTab || 'records';
+        hideInlineError(el.editTxErrorBox);
+
+        const isTransfer = record.type === 'transfer' || record.tx_kind === 'transfer';
+        const isInstallment = Boolean(record.installment_group_id || record.installment_info);
+        const recType = isTransfer ? 'transfer' : (record.type === 'income' ? 'income' : 'expense');
+
+        el.editTxModalTitle.textContent = isInstallment ? '編輯分期紀錄' : (isTransfer ? '編輯轉帳紀錄' : '編輯帳務');
+        el.editTxTypeSelect.value = recType;
+        el.editTxTypeSelect.disabled = isInstallment;
+        if (typeof syncCustomSelectTrigger === 'function') {
+          syncCustomSelectTrigger(el.editTxTypeSelect);
+        }
+
+        el.editTxAmountInput.value = record.amount;
+        el.editTxDateInput.value = record.date || getTodayDate();
+        el.editTxNoteInput.value = record.note || '';
+
+        if (isTransfer) {
+          populateEditTxTransferAccounts(record.account || '', record.transfer_to || '', record);
+        } else {
+          const payType = resolveUiPaymentMethod(record);
+          el.editTxPaySelect.value = payType;
+          populateEditTxAccountOptions(payType, record.account || '');
+          populateEditTxCategoryOptions(recType, record.category || '', record.subcategory || '');
+        }
+        updateEditTxModalModeUI();
+
+        if (isInstallment) {
+          el.editTxContextHint.textContent = `📦 分期紀錄（${record.installment_info || '分期'}）· 修改金額時可選擇是否平均分配給剩餘期數`;
+          el.editTxContextHint.classList.remove('hidden');
+        } else if (isTransfer) {
+          el.editTxContextHint.textContent = '🔄 帳戶轉帳紀錄（儲存後維持在目前頁籤）';
+          el.editTxContextHint.classList.remove('hidden');
+        } else {
+          el.editTxContextHint.classList.add('hidden');
+        }
+
+        el.editTxModal.classList.remove('hidden');
+      }
+
+      function closeEditTxModal() {
+        if (state.editTxModalSaving) return;
+        closeCustomSelectMenu();
+        hideInlineError(el.editTxErrorBox);
+        state.editTxModalRecord = null;
+        state.editTxModalSourceTab = '';
+        el.editTxModal.classList.add('hidden');
+      }
+
+      async function executeEditTxModalSave(payload, origRecord) {
+        if (state.editTxModalSaving) return;
+        const sourceTab = state.editTxModalSourceTab || state.activeDrawerTab || 'records';
+        const prevScrollTop = el.drawerBody ? el.drawerBody.scrollTop : 0;
+
+        state.editTxModalSaving = true;
+        hideInlineError(el.editTxErrorBox);
+        el.saveEditTxBtn.disabled = true;
+        el.cancelEditTxBtn.disabled = true;
+        el.saveEditTxBtn.textContent = '儲存中...';
+
+        try {
+          const result = await postGasAction(payload);
+          if (!result || result.ok !== true) {
+            throw new Error(`[update] ${(result && result.error) || '後端未確認寫入成功'}`);
+          }
+
+          recordLastSyncSuccess();
+
+          const origYm = (origRecord && origRecord.date) ? String(origRecord.date).slice(0, 7) : '';
+          const newYm = (payload && payload.date) ? String(payload.date).slice(0, 7) : '';
+          const isRedist = Boolean(payload && payload.redistribute_remaining);
+
+          if (isRedist) {
+            invalidateDrawerMonthCache('all');
+          } else {
+            invalidateDrawerMonthCache([origYm, newYm].filter(Boolean));
+          }
+
+          state.editTxModalSaving = false;
+          closeEditTxModal();
+          showToast(isRedist ? '已更新當期並平分剩餘期數' : '已儲存修改', 'success');
+
+          // 維持 drawer 開啟與原本頁籤、月份、篩選與捲動位置，僅更新受影響快取與目前列表
+          await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
+
+          const activeTab = state.activeDrawerTab;
+          const targetRecYm = state.drawerRecordsMonth || state.currentMonth;
+          const targetChartYm = state.drawerChartMonth || state.currentMonth;
+
+          if ((activeTab === 'records' || sourceTab === 'records') && targetRecYm !== state.currentMonth) {
+            if (!state.drawerMonthCache[targetRecYm]) {
+              await ensureDrawerMonthLoaded(targetRecYm, 'records', { force: true });
+            } else {
+              renderTransactionList();
+            }
+          } else if (activeTab === 'chart' && targetChartYm !== state.currentMonth) {
+            if (!state.drawerMonthCache[targetChartYm]) {
+              await ensureDrawerMonthLoaded(targetChartYm, 'chart', { force: true });
+            } else {
+              renderExpensePieChart();
+            }
+          }
+
+          if (activeTab === 'reconcile' || sourceTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
+            await loadReconcileRecords(false);
+          }
+
+          if (el.drawerBody) {
+            requestAnimationFrame(() => {
+              el.drawerBody.scrollTop = prevScrollTop;
+            });
+          }
+        } catch (err) {
+          console.error('GAS POST edit tx modal error:', err);
+          const msg = err.message || '[update] 更新帳務失敗';
+          showInlineError(el.editTxErrorBox, msg);
+          showToast(msg, 'error');
+        } finally {
+          state.editTxModalSaving = false;
+          el.saveEditTxBtn.disabled = false;
+          el.cancelEditTxBtn.disabled = false;
+          el.saveEditTxBtn.textContent = '儲存修改';
+        }
+      }
+
+      async function handleEditTxModalSubmit(e) {
+        e.preventDefault();
+        if (state.editTxModalSaving || !state.editTxModalRecord) return;
+
+        const origRecord = state.editTxModalRecord;
+        const amount = Number(el.editTxAmountInput.value);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showInlineError(el.editTxErrorBox, '請輸入大於 0 的金額');
+          return;
+        }
+
+        const date = el.editTxDateInput.value || origRecord.date || getTodayDate();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          showInlineError(el.editTxErrorBox, '請選擇正確的日期');
+          return;
+        }
+
+        const type = el.editTxTypeSelect.value;
+        const note = el.editTxNoteInput.value.trim();
+        let payload;
+
+        if (type === 'transfer') {
+          const fromParsed = parseAccountKeyValue(el.editTxFromSelect.value);
+          const toParsed = parseAccountKeyValue(el.editTxToSelect.value);
+          if (!fromParsed.name || !toParsed.name) {
+            showInlineError(el.editTxErrorBox, '請選擇轉出帳戶與轉入帳戶');
+            return;
+          }
+          const isSameNameCardPay = Boolean(
+            fromParsed.type && toParsed.type && fromParsed.type !== toParsed.type && toParsed.type === 'card'
+          );
+          if (fromParsed.name === toParsed.name && !isSameNameCardPay) {
+            showInlineError(el.editTxErrorBox, '轉出帳戶與轉入帳戶不能相同');
+            return;
+          }
+          payload = {
+            token: state.token,
+            action: 'update',
+            id: origRecord.id,
+            date,
+            type: 'transfer',
+            tx_kind: 'transfer',
+            category: '轉帳',
+            subcategory: '',
+            amount,
+            note,
+            payment_method: 'transfer',
+            account: fromParsed.name,
+            from_account: fromParsed.name,
+            from_type: fromParsed.type || '',
+            transfer_to: toParsed.name,
+            to_account: toParsed.name,
+            to_type: toParsed.type || ''
+          };
+        } else {
+          const payType = el.editTxPaySelect.value;
+          const account = el.editTxAccountSelect.value.trim() || (payType === 'cash' ? getDefaultCashAccountName() : '');
+          if (!account) {
+            showInlineError(el.editTxErrorBox, '請選擇帳戶');
+            return;
+          }
+          const category = el.editTxCatSelect.value === '__custom__'
+            ? el.editTxCatCustom.value.trim()
+            : el.editTxCatSelect.value.trim();
+          if (!category) {
+            showInlineError(el.editTxErrorBox, '請選擇或輸入主分類');
+            return;
+          }
+          const subcategory = el.editTxSubcatSelect.value === '__custom__'
+            ? el.editTxSubcatCustom.value.trim()
+            : el.editTxSubcatSelect.value.trim();
+
+          const backendPaymentMethod = payType === 'card' ? 'card' : 'cash';
+          payload = {
+            token: state.token,
+            action: 'update',
+            id: origRecord.id,
+            date,
+            type: type === 'income' ? 'income' : 'expense',
+            category,
+            subcategory,
+            amount,
+            note,
+            payment_method: backendPaymentMethod,
+            account,
+            deferred_billing_cycle: origRecord.deferred_billing_cycle || ''
+          };
+
+          if (origRecord.installment_group_id || origRecord.installment_info) {
+            const oldAmt = Number(origRecord.amount) || 0;
+            if (Math.abs(amount - oldAmt) > 0.0001) {
+              const remInfo = getInstallmentRemaining(origRecord, origRecord.date);
+              if (remInfo && remInfo.remainingCount > 0) {
+                openInstRedistModal(payload, {
+                  source: 'editModal',
+                  origRecord,
+                  oldAmount: oldAmt,
+                  newAmount: amount,
+                  remainingCount: remInfo.remainingCount,
+                  oldRemainingTotal: remInfo.remainingAmount,
+                  installmentInfo: origRecord.installment_info
+                });
+                return;
+              }
+            }
+          }
+        }
+
+        await executeEditTxModalSave(payload, origRecord);
+      }
+
       // Recurring Rule Modal Helpers
       function populateRuleCategoryOptions(type, selectedCat = '', selectedSub = '') {
         const list = CATEGORIES[type] || CATEGORIES.expense;
@@ -12385,7 +12936,13 @@
             showToast('此筆尚在背景同步中，同步完成後即可編輯', 'info');
             return;
           }
-          if (record) startEditRecord(record);
+          if (record) {
+            if (e.currentTarget === el.txListContainer || state.drawerOpen) {
+              openEditTxModal(record, { sourceTab: 'records' });
+            } else {
+              startEditRecord(record);
+            }
+          }
           return;
         }
         const deleteBtn = e.target.closest('[data-delete-id]');
@@ -12418,6 +12975,7 @@
           if (e.key !== 'Escape') return;
           if (isCustomSelectOpen()) { closeCustomSelectMenu(); return; }
           if (!el.instRedistModal.classList.contains('hidden')) closeInstRedistModal();
+          else if (!el.editTxModal.classList.contains('hidden')) closeEditTxModal();
           else if (!el.recAddTxModal.classList.contains('hidden')) closeRecAddTxModal();
           else if (!el.unmarkPaidModal.classList.contains('hidden')) closeUnmarkPaidModal();
           else if (!el.ruleModal.classList.contains('hidden')) closeRuleModal();
@@ -12908,12 +13466,54 @@
         el.recAddAmountInput.addEventListener('input', updateRecAddInstallmentUI);
         el.recAddTxForm.addEventListener('submit', handleRecAddTxSubmit);
 
+        // Shared In-Place Edit Transaction Modal Events
+        el.closeEditTxModalBtn.addEventListener('click', closeEditTxModal);
+        el.cancelEditTxBtn.addEventListener('click', closeEditTxModal);
+        el.editTxModal.addEventListener('click', (e) => {
+          if (e.target === el.editTxModal) closeEditTxModal();
+        });
+        el.editTxDateTodayBtn.addEventListener('click', () => {
+          el.editTxDateInput.value = getTodayDate();
+        });
+        el.editTxTypeSelect.addEventListener('change', () => {
+          const nextType = el.editTxTypeSelect.value;
+          updateEditTxModalModeUI();
+          if (nextType === 'transfer') {
+            const orig = state.editTxModalRecord;
+            populateEditTxTransferAccounts(
+              orig ? (orig.account || '') : '',
+              orig ? (orig.transfer_to || '') : '',
+              orig
+            );
+          } else {
+            const curPay = el.editTxPaySelect.value || 'cash';
+            populateEditTxAccountOptions(curPay, el.editTxAccountSelect.value);
+            populateEditTxCategoryOptions(nextType);
+          }
+        });
+        el.editTxPaySelect.addEventListener('change', () => {
+          populateEditTxAccountOptions(el.editTxPaySelect.value);
+        });
+        el.editTxCatSelect.addEventListener('change', () => {
+          const isCustomCat = el.editTxCatSelect.value === '__custom__';
+          el.editTxCatCustomWrap.classList.toggle('hidden', !isCustomCat);
+          if (!isCustomCat) el.editTxCatCustom.value = '';
+          const t = el.editTxTypeSelect.value === 'income' ? 'income' : 'expense';
+          populateEditTxSubcatOptions(t, isCustomCat ? '' : el.editTxCatSelect.value);
+        });
+        el.editTxSubcatSelect.addEventListener('change', () => {
+          const isCustomSub = el.editTxSubcatSelect.value === '__custom__';
+          el.editTxSubcatCustomWrap.classList.toggle('hidden', !isCustomSub);
+          if (!isCustomSub) el.editTxSubcatCustom.value = '';
+        });
+        el.editTxForm.addEventListener('submit', handleEditTxModalSubmit);
+
         el.recListContainer.addEventListener('click', (e) => {
           const editBtn = e.target.closest('[data-rec-edit-id]');
           if (editBtn) {
             e.stopPropagation();
             const record = findRecordAcrossLoadedMonths(editBtn.dataset.recEditId);
-            if (record) startEditRecord(record, { returnToReconcile: true });
+            if (record) openEditTxModal(record, { sourceTab: 'reconcile' });
             return;
           }
           const deleteBtn = e.target.closest('[data-rec-delete-id]');
@@ -13250,6 +13850,7 @@
 
         el.instRedistYesBtn.addEventListener('click', async () => {
           const basePayload = state.pendingRedistPayload;
+          const redistMeta = state.pendingRedistMeta;
           const remTotal = Number(el.instRedistTotal.value);
           if (!basePayload) return;
           if (!Number.isFinite(remTotal) || remTotal < 0) {
@@ -13264,11 +13865,16 @@
           };
           const date = basePayload.date;
           closeInstRedistModal();
-          await submitTxPayload(finalPayload, 'update', { isUpdating: true, isTransfer: false, date });
+          if (redistMeta && redistMeta.source === 'editModal') {
+            await executeEditTxModalSave(finalPayload, redistMeta.origRecord);
+          } else {
+            await submitTxPayload(finalPayload, 'update', { isUpdating: true, isTransfer: false, date });
+          }
         });
 
         el.instRedistNoBtn.addEventListener('click', async () => {
           const basePayload = state.pendingRedistPayload;
+          const redistMeta = state.pendingRedistMeta;
           if (!basePayload) return;
           const finalPayload = {
             ...basePayload,
@@ -13276,7 +13882,11 @@
           };
           const date = basePayload.date;
           closeInstRedistModal();
-          await submitTxPayload(finalPayload, 'update', { isUpdating: true, isTransfer: false, date });
+          if (redistMeta && redistMeta.source === 'editModal') {
+            await executeEditTxModalSave(finalPayload, redistMeta.origRecord);
+          } else {
+            await submitTxPayload(finalPayload, 'update', { isUpdating: true, isTransfer: false, date });
+          }
         });
 
         // Password visibility toggles
