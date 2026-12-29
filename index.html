@@ -3331,12 +3331,13 @@
       max-width: 450px;
       max-height: calc(100vh - 32px);
       max-height: min(90vh, calc(100dvh - 32px));
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       overscroll-behavior: contain;
       background: var(--surface);
       border-radius: 20px;
-      padding: 18px;
+      padding: 0;
       margin: 0;
       box-sizing: border-box;
       box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
@@ -3399,11 +3400,55 @@
       to { transform: translateY(0); opacity: 1; }
     }
 
-    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .modal-title { margin: 0; font-size: 17.5px; font-weight: 700; }
-    .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      padding: 14px 18px;
+      margin: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 700; min-width: 0; line-height: 1.3; }
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .modal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 14px 18px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+      padding: 12px 18px 16px;
+      margin: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
     .modal-actions > * { flex: 1; }
-    .modal-stack-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+    .modal-stack-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      padding: 12px 18px 16px;
+      margin: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
 
     .confirm-preview {
       background: var(--surface-muted);
@@ -4386,11 +4431,13 @@
       <div class="modal-header">
         <h2 id="inst-redist-title" class="modal-title">是否將剩餘金額平均分配給剩餘期數？</h2>
       </div>
-      <div id="inst-redist-summary" class="confirm-preview"></div>
-      <div class="input-group" style="margin-top:10px;">
-        <label class="field-label" for="inst-redist-total">剩餘未到期總金額（NT$，可自行微調）</label>
-        <input id="inst-redist-total" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
-        <div id="inst-redist-preview" class="helper-text tabular" style="color:var(--indigo);font-weight:700;"></div>
+      <div class="modal-body">
+        <div id="inst-redist-summary" class="confirm-preview"></div>
+        <div class="input-group" style="margin-top:10px;margin-bottom:0;">
+          <label class="field-label" for="inst-redist-total">剩餘未到期總金額（NT$，可自行微調）</label>
+          <input id="inst-redist-total" class="text-input tabular" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+          <div id="inst-redist-preview" class="helper-text tabular" style="color:var(--indigo);font-weight:700;"></div>
+        </div>
       </div>
       <div class="modal-stack-actions">
         <button id="inst-redist-yes-btn" type="button" class="primary-btn" style="height:44px;border-radius:12px;">是，平均分配給剩餘期數</button>
@@ -4412,10 +4459,10 @@
         </button>
       </div>
 
-      <div id="rec-add-context-hint" class="rec-add-context-hint hidden"></div>
-
-      <form id="rec-add-tx-form" novalidate>
-        <div class="form-2col">
+      <form id="rec-add-tx-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div id="rec-add-context-hint" class="rec-add-context-hint hidden"></div>
+          <div class="form-2col">
           <div class="input-group">
             <label class="field-label" for="rec-add-type-select">收支類型</label>
             <select id="rec-add-type-select" class="select-input">
@@ -4489,7 +4536,8 @@
           <input id="rec-add-note-input" class="text-input" type="text" maxlength="100" placeholder="選填（如：補登帳單明細）" style="height:40px;">
         </div>
 
-        <div id="rec-add-error-box" class="inline-error hidden" role="alert"></div>
+          <div id="rec-add-error-box" class="inline-error hidden" role="alert"></div>
+        </div>
 
         <div class="modal-actions">
           <button id="cancel-rec-add-btn" type="button" class="secondary-btn">取消</button>
@@ -4511,10 +4559,10 @@
         </button>
       </div>
 
-      <div id="edit-tx-context-hint" class="rec-add-context-hint hidden"></div>
-
-      <form id="edit-tx-form" novalidate>
-        <div class="form-2col">
+      <form id="edit-tx-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div id="edit-tx-context-hint" class="rec-add-context-hint hidden"></div>
+          <div class="form-2col">
           <div class="input-group">
             <label class="field-label" for="edit-tx-type-select">收支類型</label>
             <select id="edit-tx-type-select" class="select-input">
@@ -4591,7 +4639,8 @@
           <input id="edit-tx-note-input" class="text-input" type="text" maxlength="100" placeholder="選填" style="height:40px;">
         </div>
 
-        <div id="edit-tx-error-box" class="inline-error hidden" role="alert"></div>
+          <div id="edit-tx-error-box" class="inline-error hidden" role="alert"></div>
+        </div>
 
         <div class="modal-actions">
           <button id="cancel-edit-tx-btn" type="button" class="secondary-btn">取消</button>
@@ -4613,8 +4662,9 @@
         </button>
       </div>
 
-      <form id="rule-form" novalidate>
-        <input id="rule-id-input" type="hidden" value="">
+      <form id="rule-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <input id="rule-id-input" type="hidden" value="">
 
         <div class="form-2col">
           <div class="input-group">
@@ -4712,7 +4762,8 @@
           </button>
         </div>
 
-        <div id="rule-error-box" class="inline-error hidden" role="alert"></div>
+          <div id="rule-error-box" class="inline-error hidden" role="alert"></div>
+        </div>
 
         <div class="modal-actions">
           <button id="cancel-rule-btn" type="button" class="secondary-btn">取消</button>
@@ -4734,16 +4785,17 @@
         </button>
       </div>
 
-      <div id="acct-mgr-section">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <span class="field-label" style="margin:0;">點擊現有帳戶進行編輯</span>
-          <button id="acct-new-mode-btn" type="button" class="text-action-btn">＋ 改為新增</button>
-        </div>
-        <div id="acct-mgr-list" class="acct-mgr-list"></div>
-      </div>
+      <form id="account-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div id="acct-mgr-section">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <span class="field-label" style="margin:0;">點擊現有帳戶進行編輯</span>
+              <button id="acct-new-mode-btn" type="button" class="text-action-btn">＋ 改為新增</button>
+            </div>
+            <div id="acct-mgr-list" class="acct-mgr-list"></div>
+          </div>
 
-      <form id="account-form" novalidate>
-        <input id="acct-original-name" type="hidden" value="">
+          <input id="acct-original-name" type="hidden" value="">
         <input id="acct-original-type" type="hidden" value="">
 
         <div class="input-group">
@@ -4815,7 +4867,8 @@
           </div>
         </div>
 
-        <div id="account-error-box" class="inline-error hidden" role="alert"></div>
+          <div id="account-error-box" class="inline-error hidden" role="alert"></div>
+        </div>
 
         <div class="modal-actions">
           <button id="delete-account-btn" type="button" class="danger-btn hidden" style="flex:0 0 auto;padding:0 14px;height:44px;border-radius:12px;">刪除</button>
@@ -4837,21 +4890,23 @@
           </svg>
         </button>
       </div>
-      <form id="settings-form" novalidate>
-        <div class="input-group">
-          <label class="field-label" for="settings-url">GAS Web App 網址（/exec）</label>
-          <input id="settings-url" class="text-input" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" required>
-        </div>
-        <div class="input-group">
-          <label class="field-label" for="settings-token">存取 Token</label>
-          <div class="password-wrap">
-            <input id="settings-token" class="text-input" type="password" autocomplete="off" placeholder="輸入後端設定的 token" required>
-            <button type="button" class="toggle-vis-btn" data-toggle-target="settings-token" aria-label="顯示或隱藏 Token">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
+      <form id="settings-form" class="modal-form" novalidate>
+        <div class="modal-body">
+          <div class="input-group">
+            <label class="field-label" for="settings-url">GAS Web App 網址（/exec）</label>
+            <input id="settings-url" class="text-input" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" required>
+          </div>
+          <div class="input-group" style="margin-bottom:0;">
+            <label class="field-label" for="settings-token">存取 Token</label>
+            <div class="password-wrap">
+              <input id="settings-token" class="text-input" type="password" autocomplete="off" placeholder="輸入後端設定的 token" required>
+              <button type="button" class="toggle-vis-btn" data-toggle-target="settings-token" aria-label="顯示或隱藏 Token">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
         <div class="modal-actions">
@@ -4868,8 +4923,10 @@
       <div class="modal-header">
         <h2 id="delete-modal-title" class="modal-title">確定刪除這筆紀錄？</h2>
       </div>
-      <p style="margin:0;color:var(--text-secondary);font-size:14px;">刪除後將同步從後端試算表移除，無法復原。</p>
-      <div id="delete-preview" class="confirm-preview"></div>
+      <div class="modal-body">
+        <p style="margin:0;color:var(--text-secondary);font-size:14px;">刪除後將同步從後端試算表移除，無法復原。</p>
+        <div id="delete-preview" class="confirm-preview" style="margin-bottom:0;"></div>
+      </div>
       <div id="delete-single-actions" class="modal-actions">
         <button id="cancel-delete-btn" type="button" class="secondary-btn">取消</button>
         <button id="confirm-delete-btn" type="button" class="danger-btn">確定刪除</button>
@@ -4888,9 +4945,11 @@
       <div class="modal-header">
         <h2 id="unmark-paid-modal-title" class="modal-title">確定要取消已繳費標記並刪帳嗎？</h2>
       </div>
-      <p id="unmark-paid-desc" style="margin:0;color:var(--text-secondary);font-size:14px;line-height:1.5;">將同時解除本期「已繳費」狀態，並自動刪除這筆繳費紀錄：</p>
-      <div id="unmark-paid-preview" class="confirm-preview tabular"></div>
-      <div id="unmark-paid-error" class="inline-error hidden" style="margin:0;" role="alert"></div>
+      <div class="modal-body">
+        <p id="unmark-paid-desc" style="margin:0;color:var(--text-secondary);font-size:14px;line-height:1.5;">將同時解除本期「已繳費」狀態，並自動刪除這筆繳費紀錄：</p>
+        <div id="unmark-paid-preview" class="confirm-preview tabular" style="margin-bottom:0;"></div>
+        <div id="unmark-paid-error" class="inline-error hidden" style="margin:10px 0 0;" role="alert"></div>
+      </div>
       <div class="modal-actions">
         <button id="cancel-unmark-paid-btn" type="button" class="secondary-btn">取消</button>
         <button id="confirm-unmark-paid-btn" type="button" class="danger-btn" style="background:#dc2626;color:#fff;">確認取消並刪帳</button>
