@@ -5069,6 +5069,7 @@
         installmentGroups: {},
         drawerOpen: false,
         activeDrawerTab: 'accounts', // 'accounts' | 'chart' | 'records' | 'rules' | 'reconcile'
+        drawerTabScrollMap: {}, // { [tabName]: scrollTop }
         drawerChartMonth: '',
         drawerRecordsMonth: '',
         drawerMonthCache: {}, // { [YYYY-MM]: Array<Record> }
@@ -6265,6 +6266,14 @@
         }
       }
 
+      function setDrawerScrollTopImmediate(top) {
+        if (!el.drawerBody) return;
+        const prevBehavior = el.drawerBody.style.scrollBehavior;
+        el.drawerBody.style.scrollBehavior = 'auto';
+        el.drawerBody.scrollTop = Math.max(0, Number(top) || 0);
+        el.drawerBody.style.scrollBehavior = prevBehavior;
+      }
+
       function resetDrawerScrollTop(withRaf = false) {
         const applyZero = () => {
           const targets = [el.sideDrawer, el.drawerBody];
@@ -6290,6 +6299,10 @@
       function setDrawerTab(tabName) {
         closeCustomSelectMenu();
         ensureDrawerMonthDefaults();
+        const prevTab = state.activeDrawerTab;
+        if (state.drawerOpen && prevTab && prevTab !== tabName && el.drawerBody) {
+          state.drawerTabScrollMap[prevTab] = el.drawerBody.scrollTop;
+        }
         state.activeDrawerTab = tabName;
         let activeBtn = null;
         el.drawerTabBtns.forEach((btn) => {
@@ -6308,13 +6321,31 @@
         el.drawerPanels.forEach((panel) => {
           panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
         });
+        let loadPromise = null;
         if (tabName === 'chart') {
-          ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
+          loadPromise = ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
         } else if (tabName === 'records') {
-          ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records');
+          loadPromise = ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records');
         } else if (tabName === 'reconcile') {
           ensureReconcileInitialized();
-          loadReconcileRecords();
+          loadPromise = loadReconcileRecords();
+        }
+        const targetTop = Number(state.drawerTabScrollMap[tabName]) || 0;
+        const restoreScroll = () => {
+          if (state.activeDrawerTab === tabName) {
+            setDrawerScrollTopImmediate(targetTop);
+          }
+        };
+        restoreScroll();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(restoreScroll);
+        }
+        if (targetTop > 0 && loadPromise && typeof loadPromise.then === 'function') {
+          loadPromise.then(() => {
+            if (state.activeDrawerTab === tabName && state.drawerOpen && el.drawerBody && el.drawerBody.scrollTop === 0) {
+              requestAnimationFrame(restoreScroll);
+            }
+          }).catch(() => {});
         }
       }
 
@@ -6517,16 +6548,23 @@
       function openDrawer(tabName = '') {
         const wasOpen = Boolean(state.drawerOpen);
         ensureDrawerMonthDefaults();
+        if (!wasOpen) {
+          state.drawerTabScrollMap = {};
+        }
         if (tabName) setDrawerTab(tabName);
         else updateDrawerMonthBarsUI();
-        resetDrawerScrollTop(false);
+        if (!wasOpen) {
+          resetDrawerScrollTop(false);
+        }
         state.drawerOpen = true;
         el.drawerBackdrop.classList.add('open');
         el.sideDrawer.classList.add('open');
         el.sideDrawer.setAttribute('aria-hidden', 'false');
         el.drawerOpenBtn.setAttribute('aria-expanded', 'true');
         document.body.classList.add('drawer-open');
-        resetDrawerScrollTop(true);
+        if (!wasOpen) {
+          resetDrawerScrollTop(true);
+        }
         if (!wasOpen && !(window.history && window.history.state && window.history.state.shMenuOpen)) {
           try {
             window.history.pushState({ shMenuOpen: true }, '', window.location.href);
@@ -6540,6 +6578,7 @@
         closeCustomSelectMenu();
         const fromPopstate = Boolean(opts && opts.fromPopstate);
         if (!state.drawerOpen) return;
+        state.drawerTabScrollMap = {};
         resetDrawerScrollTop(false);
         state.drawerOpen = false;
         el.drawerBackdrop.classList.remove('open');
@@ -12032,6 +12071,7 @@
           }
 
           if (el.drawerBody) {
+            state.drawerTabScrollMap[state.activeDrawerTab] = prevScrollTop;
             requestAnimationFrame(() => {
               el.drawerBody.scrollTop = prevScrollTop;
             });
