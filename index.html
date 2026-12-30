@@ -757,7 +757,15 @@
       margin-bottom: 8px;
     }
 
-    .credit-bank-name { font-weight: 800; font-size: 14.5px; color: var(--indigo); }
+    .credit-bank-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+      min-width: 0;
+    }
     .credit-bank-limit-row {
       display: flex;
       align-items: center;
@@ -9412,8 +9420,11 @@
             return `
               <div class="credit-bank-card" data-sortable-card="true" data-account-key="${escapeHtml(card.account_key)}">
                 <div class="credit-bank-top">
-                  <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap;">
-                    <span class="credit-bank-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💳 ${escapeHtml(card.account_name)}</span>
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;flex-wrap:wrap;">
+                    <span class="credit-bank-name">
+                      <span style="flex-shrink:0;">💳</span>
+                      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(card.account_name)}</span>
+                    </span>
                     ${bankBadgeHtml}
                     ${renderAccountMetaBadgesHtml(card)}
                   </div>
