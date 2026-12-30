@@ -5048,7 +5048,10 @@
       const state = {
         apiUrl: '',
         token: '',
-        selectedDate: getTodayDate(),
+        heroDate: getTodayDate(),
+        bottomDate: getTodayDate(),
+        bottomDateLoading: false,
+        bottomDateLoadSeq: 0,
         currentMonth: getTodayMonth(),
         entryType: 'expense', // 'expense' | 'income' | 'transfer'
         transferMode: 'general', // 'general' | 'withdraw'
@@ -5554,7 +5557,7 @@
         if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
         const d = new Date(parts[0], parts[1] - 1, parts[2]);
         const today = getTodayDate();
-        const tag = dateStr === today ? ' · 今天' : (dateStr === state.selectedDate ? ' · 檢視日' : '');
+        const tag = dateStr === today ? ' · 今天' : (dateStr === state.heroDate ? ' · 檢視日' : '');
         return `${parts[1]}/${parts[2]}（${WEEKDAYS[d.getDay()]}）${tag}`;
       }
 
@@ -5866,6 +5869,106 @@
           }
           if (state.drawerRecordsMonth === targetYm && !state.drawerRecordsLoading) {
             renderTransactionList();
+          }
+          if (state.bottomDate && state.bottomDate.startsWith(targetYm)) {
+            renderDailyExpensesCard();
+          }
+        }
+      }
+
+      async function ensureBottomMonthLoaded(ym, { force = false } = {}) {
+        const targetYm = ym || (state.bottomDate ? state.bottomDate.slice(0, 7) : state.currentMonth);
+        const reqSeq = ++state.bottomDateLoadSeq;
+
+        if (!force && targetYm === state.currentMonth) {
+          state.bottomDateLoading = false;
+          renderDailyExpensesCard();
+          return;
+        }
+        if (!force && Array.isArray(state.drawerMonthCache[targetYm])) {
+          state.bottomDateLoading = false;
+          renderDailyExpensesCard();
+          return;
+        }
+        if (!state.apiUrl || !state.token) {
+          state.bottomDateLoading = false;
+          renderDailyExpensesCard();
+          return;
+        }
+
+        const snapCache = loadSnapshotCache();
+        const cachedMonthEntry = snapCache && snapCache.months && snapCache.months[targetYm];
+        const hasDiskCache = Boolean(cachedMonthEntry && Array.isArray(cachedMonthEntry.records));
+        if (hasDiskCache && !force) {
+          state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(
+            cachedMonthEntry.records.map(normalizeRecord),
+            targetYm
+          );
+          state.bottomDateLoading = false;
+          renderDailyExpensesCard();
+        } else {
+          state.bottomDateLoading = true;
+          renderDailyExpensesCard();
+        }
+
+        try {
+          const existingInFlight = drawerMonthInFlight.get(targetYm);
+          let fetchPromise;
+          if (existingInFlight && (!force || existingInFlight.force)) {
+            fetchPromise = existingInFlight.promise;
+          } else {
+            const bypassHttpCache = Boolean(force || !hasDiskCache);
+            fetchPromise = (async () => {
+              const url = new URL(state.apiUrl);
+              url.searchParams.set('token', state.token);
+              url.searchParams.set('month', targetYm);
+              url.searchParams.set('skip_recurring', '1');
+              if (bypassHttpCache) {
+                url.searchParams.set('_ts', String(Date.now()));
+              }
+              const res = await fetch(url.toString(), {
+                method: 'GET',
+                cache: bypassHttpCache ? 'no-store' : 'default',
+                redirect: 'follow'
+              });
+              const text = await res.text();
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              let json;
+              try {
+                json = JSON.parse(text);
+              } catch {
+                const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+                throw new Error(`後端回應非 JSON（${snippet || '無法解析'}）`);
+              }
+              const { rawRecords, rawGroups } = parseGasPayload(json);
+              const normalized = rawRecords.map(normalizeRecord);
+              saveMonthRecordsOnlyToLocalCache(targetYm, normalized, rawGroups);
+              state.drawerMonthCache[targetYm] = mergePendingRecordsForMonth(normalized, targetYm);
+              if (rawGroups && typeof rawGroups === 'object') {
+                state.installmentGroups = { ...state.installmentGroups, ...rawGroups };
+              }
+            })();
+            const entry = { promise: fetchPromise, force: Boolean(force) };
+            drawerMonthInFlight.set(targetYm, entry);
+            fetchPromise.finally(() => {
+              if (drawerMonthInFlight.get(targetYm) === entry) {
+                drawerMonthInFlight.delete(targetYm);
+              }
+            });
+          }
+
+          await fetchPromise;
+        } catch (err) {
+          console.error(`Bottom month load error (${targetYm}):`, err);
+          if (reqSeq === state.bottomDateLoadSeq && !hasDiskCache) {
+            showToast(`[GET ${targetYm}] ${err.message || '載入該月明細失敗'}`, 'error');
+          }
+        } finally {
+          if (reqSeq === state.bottomDateLoadSeq) {
+            state.bottomDateLoading = false;
+          }
+          if (state.bottomDate && state.bottomDate.startsWith(targetYm)) {
+            renderDailyExpensesCard();
           }
         }
       }
@@ -8214,6 +8317,10 @@
                 showToast('待同步紀錄已全部完成寫入', 'success');
               }
               await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
+              const bottomYm = state.bottomDate ? state.bottomDate.slice(0, 7) : '';
+              if (bottomYm && bottomYm !== state.currentMonth && !state.drawerMonthCache[bottomYm]) {
+                await ensureBottomMonthLoaded(bottomYm, { force: true });
+              }
               if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
                 await loadReconcileRecords(false);
               }
@@ -8264,6 +8371,10 @@
               await ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart', { force: true });
             } else if (state.activeDrawerTab === 'records' && state.drawerRecordsMonth && state.drawerRecordsMonth !== state.currentMonth) {
               await ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records', { force: true });
+            }
+            const bottomYm = state.bottomDate ? state.bottomDate.slice(0, 7) : '';
+            if (bottomYm && bottomYm !== state.currentMonth) {
+              await ensureBottomMonthLoaded(bottomYm, { force: true });
             }
           } else {
             // 同步失敗時還原先前快取，避免遺失本機顯示狀態
@@ -8463,7 +8574,7 @@
       function getInstallmentRemaining(record, customRefDate = null) {
         if (!record.installment_group_id && !record.installment_info) return null;
 
-        const refDate = customRefDate || state.selectedDate || getTodayDate();
+        const refDate = customRefDate || state.heroDate || getTodayDate();
         const groupItems = record.installment_group_id
           ? state.installmentGroups[record.installment_group_id]
           : null;
@@ -8923,15 +9034,25 @@
         if (el.monthPicker) el.monthPicker.value = state.currentMonth;
         el.heroMonthHeading.textContent = '總收支結餘';
         updateDrawerMonthBarsUI();
-        el.dayPicker.value = state.selectedDate;
-        el.dailyDatePicker.value = state.selectedDate;
-        el.dailyExpenseTitle.textContent = `${formatDayShort(state.selectedDate)} 支出`;
+        el.dayPicker.value = state.heroDate;
+        el.dailyDatePicker.value = state.bottomDate;
+        el.dailyExpenseTitle.textContent = `${formatDayShort(state.bottomDate)} 支出`;
         applyMonthlyHeroTheme(state.currentMonth);
       }
 
       function renderDailyExpensesCard() {
-        const dailyExpenses = state.records
-          .filter((r) => r.date === state.selectedDate && r.type === 'expense')
+        const targetDate = state.bottomDate || getTodayDate();
+        const bottomYm = targetDate.slice(0, 7);
+        if (state.bottomDateLoading && bottomYm !== state.currentMonth && !Array.isArray(state.drawerMonthCache[bottomYm])) {
+          el.dailyExpenseSubtotal.textContent = '載入中...';
+          el.dailyExpenseContainer.innerHTML = `<div class="skeleton-line"></div><div class="skeleton-line"></div>`;
+          return;
+        }
+        const sourceRecords = bottomYm === state.currentMonth
+          ? (state.records || [])
+          : mergePendingRecordsForMonth(state.drawerMonthCache[bottomYm] || [], bottomYm);
+        const dailyExpenses = sourceRecords
+          .filter((r) => r.date === targetDate && r.type === 'expense')
           .sort((a, b) => String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
 
         const subtotal = dailyExpenses.reduce((sum, r) => sum + r.amount, 0);
@@ -8941,7 +9062,7 @@
           el.dailyExpenseContainer.innerHTML = `
             <div class="empty-state" style="padding:16px 8px;">
               <span class="empty-emoji">✨</span>
-              ${escapeHtml(formatDayShort(state.selectedDate))}尚無支出紀錄
+              ${escapeHtml(formatDayShort(targetDate))}尚無支出紀錄
             </div>
           `;
           return;
@@ -9697,7 +9818,7 @@
           if (r.type === 'income') monthIncome += r.amount;
           else monthExpense += r.amount;
 
-          if (r.date === state.selectedDate) {
+          if (r.date === state.heroDate) {
             if (r.type === 'income') dayIncome += r.amount;
             else dayExpense += r.amount;
           }
@@ -12726,6 +12847,10 @@
           ) {
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
+          const curBottomYm = state.bottomDate ? state.bottomDate.slice(0, 7) : '';
+          if (curBottomYm && curBottomYm !== state.currentMonth && !state.drawerMonthCache[curBottomYm]) {
+            await ensureBottomMonthLoaded(curBottomYm, { force: true });
+          }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
             await loadReconcileRecords(false);
           }
@@ -12856,6 +12981,10 @@
           ) {
             await ensureDrawerMonthLoaded(prevDrawerChartMonth, 'chart', { force: true });
           }
+          const curBottomYm = state.bottomDate ? state.bottomDate.slice(0, 7) : '';
+          if (curBottomYm && curBottomYm !== state.currentMonth && !state.drawerMonthCache[curBottomYm]) {
+            await ensureBottomMonthLoaded(curBottomYm, { force: true });
+          }
           if (state.activeDrawerTab === 'reconcile' || Array.isArray(state.reconcileRecords)) {
             await loadReconcileRecords(false);
           }
@@ -12928,19 +13057,19 @@
             showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期（背景同步中）` : '已新增紀錄（背景同步中）', 'success');
           }
 
-          invalidateDrawerMonthCache(expectedInstallments > 1 ? 'all' : date);
-          state.selectedDate = date;
+          // 新增／補帳只更新最下方快速列表日期，不動上方綠色總覽卡日期（heroDate）
+          state.bottomDate = date;
           const entryMonth = date.slice(0, 7);
-          const monthChanged = /^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth;
-          if (monthChanged) {
-            state.currentMonth = entryMonth;
-            if (!hydrateStateFromLocalCache(state.currentMonth)) {
-              applyEffectiveStateFromBaseline();
-              renderDashboard();
-            }
-          } else {
-            applyEffectiveStateFromBaseline();
-            renderDashboard();
+          const isCrossMonthBottom = /^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth;
+          if (!isCrossMonthBottom) {
+            invalidateDrawerMonthCache(expectedInstallments > 1 ? 'all' : date);
+          } else if (expectedInstallments > 1) {
+            invalidateDrawerMonthCache('all');
+          }
+          applyEffectiveStateFromBaseline();
+          renderDashboard();
+          if (isCrossMonthBottom) {
+            ensureBottomMonthLoaded(entryMonth);
           }
           renderPendingSyncBanner();
 
@@ -13003,13 +13132,14 @@
             showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期紀錄` : '已新增紀錄', 'success');
           }
 
-          state.selectedDate = date;
+          // 編輯或補帳只更新最下方快速列表日期，不覆寫上方綠色總覽卡的 heroDate
+          state.bottomDate = date;
           const entryMonth = date.slice(0, 7);
-          if (/^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth) {
-            state.currentMonth = entryMonth;
-          }
           updateDateAndMonthUI();
           await fetchMonthRecords(state.currentMonth);
+          if (/^\d{4}-\d{2}$/.test(entryMonth) && entryMonth !== state.currentMonth) {
+            await ensureBottomMonthLoaded(entryMonth, { force: true });
+          }
           if (shouldRefreshReconcile) {
             await loadReconcileRecords(false);
           }
@@ -13032,10 +13162,10 @@
         }
       }
 
-      // Viewing Date & Month Sync
-      function selectViewingDate(newDate) {
+      // Viewing Date & Month Sync (Hero Card heroDate vs Bottom Quick List bottomDate)
+      function selectHeroDate(newDate) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return;
-        state.selectedDate = newDate;
+        state.heroDate = newDate;
         const targetMonth = newDate.slice(0, 7);
         if (targetMonth !== state.currentMonth) {
           state.currentMonth = targetMonth;
@@ -13044,15 +13174,27 @@
         } else {
           updateDateAndMonthUI();
           renderSummary();
-          renderDailyExpensesCard();
           renderTransactionList();
+        }
+      }
+
+      function selectBottomDate(newDate) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return;
+        state.bottomDate = newDate;
+        updateDateAndMonthUI();
+        const targetMonth = newDate.slice(0, 7);
+        if (targetMonth === state.currentMonth) {
+          state.bottomDateLoading = false;
+          renderDailyExpensesCard();
+        } else {
+          ensureBottomMonthLoaded(targetMonth);
         }
       }
 
       function selectViewingMonth(newMonth) {
         if (!/^\d{4}-\d{2}$/.test(newMonth)) return;
         state.currentMonth = newMonth;
-        state.selectedDate = clampDateToMonth(newMonth, state.selectedDate);
+        state.heroDate = clampDateToMonth(newMonth, state.heroDate);
         updateDateAndMonthUI();
         fetchMonthRecords(state.currentMonth);
       }
@@ -14134,17 +14276,17 @@
         if (el.nextMonthBtn) el.nextMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, 1)));
         if (el.monthPicker) el.monthPicker.addEventListener('change', () => { if (el.monthPicker.value) selectViewingMonth(el.monthPicker.value); });
 
-        el.prevDayBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, -1)));
-        el.nextDayBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, 1)));
-        el.dayPicker.addEventListener('change', () => { if (el.dayPicker.value) selectViewingDate(el.dayPicker.value); });
-        el.backToTodayBtn.addEventListener('click', () => selectViewingDate(getTodayDate()));
+        el.prevDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, -1)));
+        el.nextDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, 1)));
+        el.dayPicker.addEventListener('change', () => { if (el.dayPicker.value) selectHeroDate(el.dayPicker.value); });
+        el.backToTodayBtn.addEventListener('click', () => selectHeroDate(getTodayDate()));
 
-        // Bottom Daily Expenses Card Date Controls
-        el.dailyPrevBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, -1)));
-        el.dailyNextBtn.addEventListener('click', () => selectViewingDate(shiftDate(state.selectedDate, 1)));
+        // Bottom Daily Expenses Card Date Controls (independent bottomDate)
+        el.dailyPrevBtn.addEventListener('click', () => selectBottomDate(shiftDate(state.bottomDate, -1)));
+        el.dailyNextBtn.addEventListener('click', () => selectBottomDate(shiftDate(state.bottomDate, 1)));
         el.dailyDateBox.addEventListener('click', () => openNativeDatePicker(el.dailyDatePicker));
-        el.dailyDatePicker.addEventListener('change', () => { if (el.dailyDatePicker.value) selectViewingDate(el.dailyDatePicker.value); });
-        el.dailyTodayBtn.addEventListener('click', () => selectViewingDate(getTodayDate()));
+        el.dailyDatePicker.addEventListener('change', () => { if (el.dailyDatePicker.value) selectBottomDate(el.dailyDatePicker.value); });
+        el.dailyTodayBtn.addEventListener('click', () => selectBottomDate(getTodayDate()));
 
         el.txDateBox.addEventListener('click', () => {
           openNativeDatePicker(el.txDate);
