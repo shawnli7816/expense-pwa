@@ -2448,7 +2448,7 @@
     .card-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 
     .daily-subtotal-badge {
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       background: var(--surface-muted);
       border: 1px solid var(--border);
@@ -2459,6 +2459,18 @@
       align-items: center;
       gap: 5px;
       white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .daily-subtotal-badge:hover {
+      background: var(--surface);
+      border-color: var(--border-strong);
+    }
+
+    .daily-subtotal-badge:active {
+      transform: scale(0.97);
     }
 
     .daily-sum-inc {
@@ -4428,11 +4440,8 @@
       <!-- 3. Today's Income & Expense Card (Bottom of Home Screen) -->
       <section class="card" aria-label="當日收支明細">
         <div class="card-header" style="margin-bottom:10px;gap:8px;">
-          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;">
-            <h2 id="daily-expense-title" class="card-title">當日收支</h2>
-            <span id="daily-expense-subtotal" class="daily-subtotal-badge tabular"><span class="daily-sum-inc">收 $0</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 $0</span></span>
-          </div>
-          <button id="open-full-records-btn" class="text-action-btn" type="button" style="flex-shrink:0;white-space:nowrap;">收支明細 ›</button>
+          <h2 id="daily-expense-title" class="card-title" style="white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;">當日收支</h2>
+          <button id="daily-expense-subtotal" type="button" class="daily-subtotal-badge tabular" aria-label="查看收支明細" title="點擊查看完整收支明細"><span class="daily-sum-inc">收 $0</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 $0</span></button>
         </div>
 
         <div class="daily-date-bar" aria-label="切換當日收支日期">
@@ -5331,7 +5340,6 @@
 
         dailyExpenseTitle: document.getElementById('daily-expense-title'),
         dailyExpenseSubtotal: document.getElementById('daily-expense-subtotal'),
-        openFullRecordsBtn: document.getElementById('open-full-records-btn'),
         dailyPrevBtn: document.getElementById('daily-prev-btn'),
         dailyNextBtn: document.getElementById('daily-next-btn'),
         dailyDateBox: document.getElementById('daily-date-box'),
@@ -13443,7 +13451,9 @@
           btn.addEventListener('click', () => openDrawer(btn.dataset.openDrawerTab));
         });
 
-        el.openFullRecordsBtn.addEventListener('click', () => openDrawer('records'));
+        if (el.dailyExpenseSubtotal) {
+          el.dailyExpenseSubtotal.addEventListener('click', () => openDrawer('records'));
+        }
 
         el.drawerToggleCashBtn.addEventListener('click', () => {
           state.collapsedCashAccounts = !state.collapsedCashAccounts;
