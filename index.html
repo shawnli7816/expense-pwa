@@ -120,7 +120,7 @@
     .app-shell {
       max-width: 520px;
       margin: 0 auto;
-      padding-bottom: 12px;
+      padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     }
 
     /* Sticky Top Header */
@@ -1962,7 +1962,7 @@
       font-size: 12px;
       line-height: 1.4;
       color: #94a3b8;
-      padding: 6px 8px max(16px, env(safe-area-inset-bottom));
+      padding: 4px 8px 10px;
       user-select: none;
     }
 
@@ -1986,7 +1986,7 @@
       background-image: linear-gradient(135deg, var(--hero-c1) 0%, var(--hero-c2) 100%);
       color: #ffffff;
       border-radius: 22px;
-      padding: 18px;
+      padding: 15px 16px;
       box-shadow: 0 12px 28px var(--hero-shadow);
       position: relative;
       overflow: hidden;
@@ -2015,7 +2015,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       position: relative;
       z-index: 1;
     }
@@ -2225,6 +2225,96 @@
       display: block;
     }
 
+    .privacy-mask.drawer-total {
+      gap: 5px;
+      height: 30px;
+      min-height: 30px;
+      line-height: 1;
+    }
+
+    .privacy-mask.drawer-total svg {
+      width: 12px;
+      height: 12px;
+      opacity: 0.9;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    /* Drawer Total Balance Summary Card (Top of 帳戶總覽) */
+    .drawer-total-balance-card {
+      padding: 13px 14px;
+    }
+
+    .drawer-total-balance-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 30px;
+    }
+
+    .drawer-total-balance-label {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .drawer-total-balance-right {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-left: auto;
+      min-width: 0;
+    }
+
+    .drawer-total-balance-amount {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      height: 30px;
+      min-height: 30px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .drawer-total-balance-amount.positive { color: var(--income); }
+    .drawer-total-balance-amount.negative { color: var(--expense); }
+    .drawer-total-balance-amount.is-masked { color: var(--text-secondary); }
+
+    .drawer-privacy-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      flex-shrink: 0;
+      align-self: center;
+      margin: 0;
+      padding: 0;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .drawer-privacy-btn svg { display: block; }
+    .drawer-privacy-btn:active { transform: scale(0.94); background: var(--bg); }
+    .drawer-privacy-btn[aria-pressed="true"] {
+      background: #e2e8f0;
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
     .pill-tag {
       background: rgba(255, 255, 255, 0.14);
       padding: 2px 9px;
@@ -2391,43 +2481,63 @@
     }
 
     /* Quick Drawer Shortcut Row */
-    .quick-shortcuts {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 6px;
+    /* LINE-style Fixed Bottom Tab Bar */
+    .bottom-tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      padding-top: 6px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     }
 
-    .shortcut-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 9px 4px;
+    .bottom-tab-bar-inner {
+      max-width: 520px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .bottom-tab-btn {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
-      font-size: 11.5px;
-      font-weight: 700;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 2px;
+      border-radius: 10px;
       color: var(--text-secondary);
-      box-shadow: var(--shadow-sm);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
       white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
     }
 
-    .shortcut-btn:active { background: var(--surface-muted); transform: scale(0.97); }
-    .shortcut-ico { font-size: 17px; line-height: 1.1; }
+    .bottom-tab-btn:active {
+      background: var(--surface-muted);
+      color: var(--brand);
+      transform: scale(0.95);
+    }
 
-    @media (max-width: 359px) {
-      .quick-shortcuts {
-        display: flex;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-      }
-      .quick-shortcuts::-webkit-scrollbar { display: none; }
-      .shortcut-btn {
-        flex: 0 0 auto;
-        min-width: 66px;
-      }
+    .bottom-tab-ico {
+      font-size: 19px;
+      line-height: 1.1;
+      display: block;
+    }
+
+    .bottom-tab-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
     }
 
     /* Generic Card */
@@ -3562,7 +3672,7 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: calc(22px + var(--safe-bottom));
+      bottom: calc(76px + var(--safe-bottom));
       transform: translateX(-50%) translateY(20px);
       background: #111827;
       color: #fff;
@@ -3872,6 +3982,21 @@
     <div class="drawer-body">
       <!-- Tab 1: Accounts Overview -->
       <div id="drawer-panel-accounts" class="drawer-panel" data-drawer-panel="accounts">
+        <section class="drawer-section drawer-total-balance-card" aria-label="總收支結餘">
+          <div class="drawer-total-balance-row">
+            <span id="hero-month-heading" class="drawer-total-balance-label">總收支結餘</span>
+            <div class="drawer-total-balance-right">
+              <span id="hero-balance" class="drawer-total-balance-amount tabular">$0</span>
+              <button id="toggle-balance-privacy-btn" class="drawer-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支結餘與當日收支金額" title="隱藏金額">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
         <section class="drawer-section" aria-label="現金帳戶">
           <div class="drawer-sec-header stack">
             <div class="drawer-sec-top-row">
@@ -4218,8 +4343,8 @@
         <button id="pending-sync-retry-btn" type="button">立即重送</button>
       </div>
 
-      <!-- 1. Total Balance Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
-      <section id="summary-card" class="summary-card" aria-label="總收支結餘">
+      <!-- 1. Daily Income/Expense Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
+      <section id="summary-card" class="summary-card" aria-label="當日收支總覽">
         <div class="day-header">
           <div class="day-controls">
             <div class="day-nav" aria-label="當日日期選擇">
@@ -4236,21 +4361,6 @@
               </button>
             </div>
             <button id="back-to-today-btn" class="today-pill-btn" type="button">今天</button>
-          </div>
-        </div>
-
-        <div class="balance-row">
-          <div class="day-title-group">
-            <span id="hero-month-heading">總收支結餘</span>
-          </div>
-          <div class="balance-value-group">
-            <div id="hero-balance" class="balance-amount tabular">$0</div>
-            <button id="toggle-balance-privacy-btn" class="balance-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支與當日收支金額" title="隱藏金額">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
           </div>
         </div>
 
@@ -4271,30 +4381,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Quick Drawer Tab Shortcuts -->
-      <div class="quick-shortcuts" aria-label="快捷功能">
-        <button class="shortcut-btn" type="button" data-open-drawer-tab="accounts">
-          <span class="shortcut-ico">🏦</span>
-          <span>帳戶總覽</span>
-        </button>
-        <button class="shortcut-btn" type="button" data-open-drawer-tab="chart">
-          <span class="shortcut-ico">🍩</span>
-          <span>每月分類</span>
-        </button>
-        <button class="shortcut-btn" type="button" data-open-drawer-tab="records">
-          <span class="shortcut-ico">📋</span>
-          <span>收支明細</span>
-        </button>
-        <button class="shortcut-btn" type="button" data-open-drawer-tab="rules">
-          <span class="shortcut-ico">🔁</span>
-          <span>週期支付</span>
-        </button>
-        <button class="shortcut-btn" type="button" data-open-drawer-tab="reconcile">
-          <span class="shortcut-ico">✅</span>
-          <span>對帳</span>
-        </button>
-      </div>
 
       <!-- 2. Quick Add / Edit Record Form Card -->
       <section id="tx-form-card" class="card" aria-label="新增或編輯記帳紀錄">
@@ -4481,6 +4567,32 @@
       <!-- Last Sync Status Footer -->
       <footer id="last-sync-footer" class="last-sync-footer tabular" aria-live="polite">最後同步至 Sheet：尚未同步</footer>
     </main>
+
+    <!-- Fixed Bottom Tab Bar (LINE-style 5-Tab Navigation) -->
+    <nav id="bottom-tab-bar" class="bottom-tab-bar" aria-label="主要功能導覽">
+      <div class="bottom-tab-bar-inner">
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="accounts">
+          <span class="bottom-tab-ico" aria-hidden="true">🏦</span>
+          <span class="bottom-tab-label">帳戶總覽</span>
+        </button>
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="chart">
+          <span class="bottom-tab-ico" aria-hidden="true">🍩</span>
+          <span class="bottom-tab-label">每月分類</span>
+        </button>
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="records">
+          <span class="bottom-tab-ico" aria-hidden="true">📋</span>
+          <span class="bottom-tab-label">收支明細</span>
+        </button>
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="rules">
+          <span class="bottom-tab-ico" aria-hidden="true">🔁</span>
+          <span class="bottom-tab-label">週期支付</span>
+        </button>
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="reconcile">
+          <span class="bottom-tab-ico" aria-hidden="true">✅</span>
+          <span class="bottom-tab-label">對帳</span>
+        </button>
+      </div>
+    </nav>
   </div>
 
   <!-- Installment Amount Change Redistribution Confirm Modal -->
@@ -9154,7 +9266,7 @@
         const monthText = formatMonthLabel(state.currentMonth);
         if (el.monthLabel) el.monthLabel.textContent = monthText;
         if (el.monthPicker) el.monthPicker.value = state.currentMonth;
-        el.heroMonthHeading.textContent = '總收支結餘';
+        if (el.heroMonthHeading) el.heroMonthHeading.textContent = '總收支結餘';
         updateDrawerMonthBarsUI();
         el.dayPicker.value = state.heroDate;
         el.dailyDatePicker.value = state.bottomDate;
@@ -9963,13 +10075,20 @@
         const totalOverall = computeTotalOverallBalance();
         const heroBalanceVal = totalOverall !== null ? totalOverall : (monthIncome - monthExpense);
 
-        el.heroBalance.classList.toggle('is-masked', Boolean(state.hideBalance));
+        if (el.heroBalance) {
+          el.heroBalance.classList.toggle('is-masked', Boolean(state.hideBalance));
+          el.heroBalance.classList.toggle('positive', !state.hideBalance && heroBalanceVal > 0);
+          el.heroBalance.classList.toggle('negative', !state.hideBalance && heroBalanceVal < 0);
+          if (state.hideBalance) {
+            el.heroBalance.innerHTML = buildPrivacyDiamondsHtml(4, 'drawer-total');
+          } else {
+            el.heroBalance.textContent = formatMoney(heroBalanceVal);
+          }
+        }
         if (state.hideBalance) {
-          el.heroBalance.innerHTML = buildPrivacyDiamondsHtml(4, 'hero');
           el.heroIncome.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
           el.heroExpense.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
         } else {
-          el.heroBalance.textContent = formatMoney(heroBalanceVal);
           el.heroIncome.textContent = formatMoney(dayIncome);
           el.heroExpense.textContent = formatMoney(dayExpense);
         }
