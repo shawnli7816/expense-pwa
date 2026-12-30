@@ -9463,7 +9463,10 @@
           const isIncome = rule.type === 'income';
           const sign = isIncome ? '+' : '-';
           const payText = isCardPayment(rule.payment_method) ? '💳 信用卡' : '💵 現金/轉帳';
-          const catTitle = formatItemTitle(rule.category, rule.subcategory);
+          const titleParts = getItemTitleParts(rule.category, rule.subcategory);
+          const secondaryTitleHtml = titleParts.secondary
+            ? `<span class="tx-subcat" style="font-weight:400;">· ${escapeHtml(titleParts.secondary)}</span>`
+            : '';
 
           const nextDateDisplay = rule.next_date || rule.first_run_date || '';
           const dateScheduleText = `📅 下次 ${nextDateDisplay}`;
@@ -9472,15 +9475,16 @@
             <div class="rule-card ${rule.enabled ? '' : 'paused'}" data-rule-id="${escapeHtml(rule.id)}">
               <div class="rule-top">
                 <div class="rule-title-group">
-                  <span style="font-weight:800;font-size:14px;">${getCategoryIcon(rule.category, rule.type)} ${escapeHtml(catTitle)}</span>
+                  <span style="font-weight:800;font-size:14px;">${getCategoryIcon(rule.category, rule.type)} ${escapeHtml(titleParts.primary)}</span>
+                  ${secondaryTitleHtml}
                   <span class="rule-freq-badge tabular">${escapeHtml(freqText)}</span>
                 </div>
                 <span class="tx-amount ${rule.type} tabular">${sign}${formatMoney(rule.amount)}</span>
               </div>
 
               <div class="rule-meta tabular">
-                <span>${escapeHtml(dateScheduleText)}</span>
                 <span>${payText}${rule.account ? `（${escapeHtml(rule.account)}）` : ''}</span>
+                <span>${escapeHtml(dateScheduleText)}</span>
               </div>
               ${rule.note ? `<div class="tx-note" style="margin:0;">${escapeHtml(rule.note)}</div>` : ''}
 
