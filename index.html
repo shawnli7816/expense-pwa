@@ -9185,12 +9185,7 @@
           else dayExpense += r.amount;
         }
 
-        const isHidden = Boolean(state.hideBalance);
-        if (isHidden) {
-          el.dailyExpenseSubtotal.innerHTML = `<span class="daily-sum-inc">收 ${buildPrivacyDiamondsHtml(3, 'mini')}</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 ${buildPrivacyDiamondsHtml(3, 'mini')}</span>`;
-        } else {
-          el.dailyExpenseSubtotal.innerHTML = `<span class="daily-sum-inc">收 ${escapeHtml(formatMoney(dayIncome))}</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 ${escapeHtml(formatMoney(dayExpense))}</span>`;
-        }
+        el.dailyExpenseSubtotal.innerHTML = `<span class="daily-sum-inc">收 ${escapeHtml(formatMoney(dayIncome))}</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 ${escapeHtml(formatMoney(dayExpense))}</span>`;
 
         if (dailyItems.length === 0) {
           el.dailyExpenseContainer.innerHTML = `
@@ -9202,7 +9197,7 @@
           return;
         }
 
-        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyItems.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true, maskAmount: isHidden })).join('')}</div>`;
+        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyItems.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true })).join('')}</div>`;
       }
 
       function normalizeAcctNameKey(name) {
@@ -9944,7 +9939,6 @@
         }
         updateBalancePrivacyBtnUI();
         renderSummary();
-        renderDailyExpensesCard();
       }
 
       function renderSummary() {
