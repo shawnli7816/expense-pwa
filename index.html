@@ -2203,6 +2203,20 @@
       display: block;
     }
 
+    .privacy-mask.mini {
+      gap: 2.5px;
+      min-height: 15px;
+      line-height: 1;
+    }
+
+    .privacy-mask.mini svg {
+      width: 8px;
+      height: 8px;
+      opacity: 0.88;
+      flex-shrink: 0;
+      display: block;
+    }
+
     .pill-tag {
       background: rgba(255, 255, 255, 0.14);
       padding: 2px 9px;
@@ -2434,13 +2448,36 @@
     .card-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 
     .daily-subtotal-badge {
-      padding: 3px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
-      background: var(--expense-bg);
-      color: var(--expense);
-      font-size: 13px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12.5px;
       font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       white-space: nowrap;
+    }
+
+    .daily-sum-inc {
+      color: var(--income);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .daily-sum-exp {
+      color: var(--expense);
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .daily-sum-sep {
+      color: var(--text-muted);
+      font-weight: 600;
     }
 
     .daily-date-bar {
@@ -4388,17 +4425,17 @@
         </form>
       </section>
 
-      <!-- 3. Today's Expenses Card (Bottom of Home Screen) -->
-      <section class="card" aria-label="當日支出明細">
-        <div class="card-header" style="margin-bottom:10px;">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <h2 id="daily-expense-title" class="card-title">當日支出</h2>
-            <span id="daily-expense-subtotal" class="daily-subtotal-badge tabular">小計 $0</span>
+      <!-- 3. Today's Income & Expense Card (Bottom of Home Screen) -->
+      <section class="card" aria-label="當日收支明細">
+        <div class="card-header" style="margin-bottom:10px;gap:8px;">
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;">
+            <h2 id="daily-expense-title" class="card-title">當日收支</h2>
+            <span id="daily-expense-subtotal" class="daily-subtotal-badge tabular"><span class="daily-sum-inc">收 $0</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 $0</span></span>
           </div>
-          <button id="open-full-records-btn" class="text-action-btn" type="button">收支明細 ›</button>
+          <button id="open-full-records-btn" class="text-action-btn" type="button" style="flex-shrink:0;white-space:nowrap;">收支明細 ›</button>
         </div>
 
-        <div class="daily-date-bar" aria-label="切換當日支出日期">
+        <div class="daily-date-bar" aria-label="切換當日收支日期">
           <button id="daily-prev-btn" class="daily-nav-btn" type="button" aria-label="前一天" title="前一天">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <path d="m15 18-6-6 6-6"/>
@@ -4411,7 +4448,7 @@
                 <path d="M16 2v4M8 2v4M3 10h18"/>
               </svg>
             </span>
-            <input id="daily-date-picker" class="daily-date-input tabular" type="date" aria-label="選擇當日支出日期">
+            <input id="daily-date-picker" class="daily-date-input tabular" type="date" aria-label="選擇當日收支日期">
           </div>
           <button id="daily-next-btn" class="daily-nav-btn" type="button" aria-label="後一天" title="後一天">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -8890,6 +8927,7 @@
         const allowQuickAccountSwitch = Boolean(options && options.allowQuickAccountSwitch);
         const quickAccountScope = (options && options.quickAccountScope) || 'records';
         const includeAllAccountTypes = Boolean(options && options.includeAllAccountTypes);
+        const maskAmount = Boolean(options && options.maskAmount);
         const isTransfer = item.type === 'transfer';
         const sign = isTransfer ? '' : (item.type === 'income' ? '+' : '-');
         const isEditing = state.editingId === item.id;
@@ -8940,7 +8978,10 @@
         let instRemainHtml = '';
         if (instRemain) {
           if (instRemain.remainingCount > 0) {
-            instRemainHtml = `<div class="tx-inst-remain tabular">剩餘 ${instRemain.remainingCount} 期 · 未到期 ${formatMoney(instRemain.remainingAmount)}</div>`;
+            const remAmtDisplay = maskAmount
+              ? buildPrivacyDiamondsHtml(3, 'mini')
+              : escapeHtml(formatMoney(instRemain.remainingAmount));
+            instRemainHtml = `<div class="tx-inst-remain tabular">剩餘 ${instRemain.remainingCount} 期 · 未到期 ${remAmtDisplay}</div>`;
           } else {
             instRemainHtml = `<div class="tx-inst-remain done">分期已全數到期</div>`;
           }
@@ -8969,7 +9010,7 @@
               ${quickAcctHtml}
             </div>
             <div class="tx-right">
-              <span class="tx-amount ${item.type} tabular">${sign}${formatMoney(item.amount)}</span>
+              <span class="tx-amount ${item.type} tabular">${maskAmount ? buildPrivacyDiamondsHtml(3, 'mini') : `${sign}${formatMoney(item.amount)}`}</span>
               <div class="tx-actions">
                 <button type="button" class="edit-btn" data-edit-id="${escapeHtml(item.id)}" aria-label="編輯" title="編輯此筆">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -9036,7 +9077,7 @@
         updateDrawerMonthBarsUI();
         el.dayPicker.value = state.heroDate;
         el.dailyDatePicker.value = state.bottomDate;
-        el.dailyExpenseTitle.textContent = `${formatDayShort(state.bottomDate)} 支出`;
+        el.dailyExpenseTitle.textContent = `${formatDayShort(state.bottomDate)} 收支`;
         applyMonthlyHeroTheme(state.currentMonth);
       }
 
@@ -9051,24 +9092,35 @@
         const sourceRecords = bottomYm === state.currentMonth
           ? (state.records || [])
           : mergePendingRecordsForMonth(state.drawerMonthCache[bottomYm] || [], bottomYm);
-        const dailyExpenses = sourceRecords
-          .filter((r) => r.date === targetDate && r.type === 'expense')
+        const dailyItems = sourceRecords
+          .filter((r) => r.date === targetDate && (r.type === 'income' || r.type === 'expense') && r.tx_kind !== 'transfer')
           .sort((a, b) => String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
 
-        const subtotal = dailyExpenses.reduce((sum, r) => sum + r.amount, 0);
-        el.dailyExpenseSubtotal.textContent = `小計 ${formatMoney(subtotal)}`;
+        let dayIncome = 0;
+        let dayExpense = 0;
+        for (const r of dailyItems) {
+          if (r.type === 'income') dayIncome += r.amount;
+          else dayExpense += r.amount;
+        }
 
-        if (dailyExpenses.length === 0) {
+        const isHidden = Boolean(state.hideBalance);
+        if (isHidden) {
+          el.dailyExpenseSubtotal.innerHTML = `<span class="daily-sum-inc">收 ${buildPrivacyDiamondsHtml(3, 'mini')}</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 ${buildPrivacyDiamondsHtml(3, 'mini')}</span>`;
+        } else {
+          el.dailyExpenseSubtotal.innerHTML = `<span class="daily-sum-inc">收 ${escapeHtml(formatMoney(dayIncome))}</span><span class="daily-sum-sep">·</span><span class="daily-sum-exp">支 ${escapeHtml(formatMoney(dayExpense))}</span>`;
+        }
+
+        if (dailyItems.length === 0) {
           el.dailyExpenseContainer.innerHTML = `
             <div class="empty-state" style="padding:16px 8px;">
               <span class="empty-emoji">✨</span>
-              ${escapeHtml(formatDayShort(targetDate))}尚無支出紀錄
+              ${escapeHtml(formatDayShort(targetDate))}尚無收支紀錄
             </div>
           `;
           return;
         }
 
-        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyExpenses.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true })).join('')}</div>`;
+        el.dailyExpenseContainer.innerHTML = `<div class="tx-list">${dailyItems.map((item) => renderTxItemHtml(item, { allowQuickAccountSwitch: true, quickAccountScope: 'daily', includeAllAccountTypes: true, maskAmount: isHidden })).join('')}</div>`;
       }
 
       function normalizeAcctNameKey(name) {
@@ -9803,6 +9855,7 @@
         }
         updateBalancePrivacyBtnUI();
         renderSummary();
+        renderDailyExpensesCard();
       }
 
       function renderSummary() {
@@ -12734,6 +12787,7 @@
         updateDateAndMonthUI();
         updateBalancePrivacyBtnUI();
         renderSummary();
+        renderDailyExpensesCard();
         renderPendingSyncBanner();
         fetchMonthRecords(state.currentMonth);
         if (Array.isArray(state.pendingTxQueue) && state.pendingTxQueue.length > 0) {
