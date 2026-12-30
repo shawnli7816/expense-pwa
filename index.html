@@ -7497,6 +7497,7 @@
           amount: Math.abs(Number(raw.amount ?? raw.Amount ?? raw['金額'] ?? 0)) || 0,
           note: String(raw.note ?? raw.memo ?? raw.remark ?? raw.description ?? raw['備註'] ?? '').trim(),
           created_at: String(raw.created_at ?? raw.createdAt ?? raw.timestamp ?? '').trim(),
+          updated_at: String(raw.updated_at ?? raw.updatedAt ?? '').trim(),
           payment_method: recType === 'transfer'
             ? 'transfer'
             : normalizePaymentMethod(raw.payment_method ?? raw.paymentMethod ?? raw['支付方式']),
@@ -7513,7 +7514,10 @@
           period_label: String(raw.period_label ?? raw.reconcile_period ?? raw.reconciled_period ?? '').trim(),
           deferred_billing_cycle: String(raw.deferred_billing_cycle ?? raw.deferredBillingCycle ?? '').trim(),
           client_id: String(raw.client_id ?? raw.clientId ?? '').trim(),
-          _pending: Boolean(raw._pending)
+          _pending: Boolean(raw._pending),
+          _sourceIndex: Number.isFinite(Number(raw._sourceIndex))
+            ? Number(raw._sourceIndex)
+            : (Number.isFinite(Number(index)) ? Number(index) : -1)
         };
       }
 
@@ -8818,12 +8822,46 @@
         return `首期 ${ymd.replace(/-/g, '/')}`;
       }
 
-      function getRecordCreatedSortKey(rec) {
-        const raw = String((rec && rec.created_at) || '').trim();
-        if (!raw) return null;
-        const ts = Date.parse(raw);
+      function parseRecordTimestampMs(raw) {
+        if (raw === undefined || raw === null || raw === '') return null;
+        if (typeof raw === 'number' && Number.isFinite(raw)) {
+          return raw > 1e11 ? raw : (raw > 1e9 ? raw * 1000 : null);
+        }
+        const str = String(raw).trim();
+        if (!str) return null;
+        if (/^\d{13}$/.test(str)) return Number(str);
+        if (/^\d{10}$/.test(str)) return Number(str) * 1000;
+        let ts = Date.parse(str);
         if (Number.isFinite(ts)) return ts;
-        return raw;
+        const normalized = str.replace(/\//g, '-').replace(' ', 'T');
+        ts = Date.parse(normalized);
+        if (Number.isFinite(ts)) return ts;
+        return null;
+      }
+
+      function getRecordCreatedSortKey(rec) {
+        if (!rec) return null;
+        const candidates = [
+          rec.created_at,
+          rec.createdAt,
+          rec.updated_at,
+          rec.updatedAt,
+          rec.timestamp
+        ];
+        for (const c of candidates) {
+          const str = String(c ?? '').trim();
+          if (!str) continue;
+          const ms = parseRecordTimestampMs(str);
+          if (ms !== null) return ms;
+          return str;
+        }
+        // Fallback: extract embedded 13-digit epoch ms from id or client_id (e.g. pending_1735568...)
+        const idSources = [rec.client_id, rec.id];
+        for (const src of idSources) {
+          const m = String(src || '').match(/(?:^|\D)(1[6-9]\d{11}|2\d{12})(?:\D|$)/);
+          if (m) return Number(m[1]);
+        }
+        return null;
       }
 
       function compareRecordsByDateAndCreated(a, b, dir = 'desc') {
@@ -8840,6 +8878,14 @@
             return (ca - cb) * mult;
           }
           return String(ca).localeCompare(String(cb)) * mult;
+        }
+        if ((ca !== null) !== (cb !== null)) {
+          return (ca !== null ? 1 : -1) * mult;
+        }
+        const idxA = (a && Number.isFinite(Number(a._sourceIndex))) ? Number(a._sourceIndex) : -1;
+        const idxB = (b && Number.isFinite(Number(b._sourceIndex))) ? Number(b._sourceIndex) : -1;
+        if (idxA >= 0 && idxB >= 0 && idxA !== idxB) {
+          return (idxA - idxB) * mult;
         }
         return String((a && a.id) || '').localeCompare(String((b && b.id) || ''), undefined, { numeric: true }) * mult;
       }
@@ -9093,8 +9139,9 @@
           ? (state.records || [])
           : mergePendingRecordsForMonth(state.drawerMonthCache[bottomYm] || [], bottomYm);
         const dailyItems = sourceRecords
+          .map((r, idx) => (r && Number.isFinite(Number(r._sourceIndex)) && Number(r._sourceIndex) >= 0 ? r : { ...r, _sourceIndex: idx }))
           .filter((r) => r.date === targetDate && (r.type === 'income' || r.type === 'expense') && r.tx_kind !== 'transfer')
-          .sort((a, b) => String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
+          .sort((a, b) => compareRecordsByDateAndCreated(a, b, 'desc'));
 
         let dayIncome = 0;
         let dayExpense = 0;
