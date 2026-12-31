@@ -10228,6 +10228,25 @@
         el.withdrawCashName.textContent = cashTarget;
       }
 
+      function resetHomeFormAccountSelections() {
+        if (state.editingId) return;
+        closeCustomSelectMenu();
+        hideInlineError(el.txErrorBox);
+        if (el.txAccount) {
+          el.txAccount.value = '';
+          if (state.paymentMethod !== PAY_METHODS.CASH) {
+            populateAccountSelect('');
+          } else if (typeof syncCustomSelectTrigger === 'function') {
+            syncCustomSelectTrigger(el.txAccount);
+          }
+        }
+        if (el.txFromAccount) el.txFromAccount.value = '';
+        if (el.txToAccount) el.txToAccount.value = '';
+        if (el.txFromAccount && el.txToAccount) {
+          populateTransferSelects('', '');
+        }
+      }
+
       function updateTransferModeUI(preferredFrom = '', preferredTo = '') {
         const isWithdraw = state.transferMode === 'withdraw';
         el.transferModeGeneralBtn.classList.toggle('active', !isWithdraw);
@@ -14124,7 +14143,10 @@
         bindDrawerSwipeGesture();
 
         el.shortcutBtns.forEach((btn) => {
-          btn.addEventListener('click', () => openDrawer(btn.dataset.openDrawerTab));
+          btn.addEventListener('click', () => {
+            resetHomeFormAccountSelections();
+            openDrawer(btn.dataset.openDrawerTab);
+          });
         });
 
         if (el.bottomHomeBtn) {
