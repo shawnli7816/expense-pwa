@@ -309,10 +309,9 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 4px;
       padding: 4px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: #F1F5F4;
+      border: 1px solid rgba(18, 78, 69, 0.08);
       border-radius: 14px;
-      box-shadow: var(--shadow-sm);
     }
 
     .reports-subtab-btn {
@@ -320,19 +319,22 @@
       border-radius: 10px;
       font-size: 13.5px;
       font-weight: 700;
-      color: var(--text-secondary);
+      color: #64748B;
       background: transparent;
+      border: 1px solid transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .reports-subtab-btn.active {
-      background: var(--brand);
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.22);
+      background: #E4F1EE;
+      color: #124E45;
+      font-weight: 800;
+      border: 1px solid rgba(18, 78, 69, 0.18);
+      box-shadow: 0 1px 3px rgba(18, 78, 69, 0.08);
     }
 
     .drawer-tab-btn {
@@ -4092,38 +4094,14 @@
         </section>
       </div>
 
-      <!-- Tab 2: Monthly Reports (Segmented: 分類 / 明細) -->
+      <!-- Tab 2: Monthly Reports (Segmented: 明細 / 分類) -->
       <div id="drawer-panel-reports" class="drawer-panel hidden" data-drawer-panel="reports">
         <div class="reports-subtabs" role="tablist" aria-label="每月報表子分頁">
-          <button id="reports-subtab-chart" class="reports-subtab-btn active" type="button" role="tab" data-reports-subtab="chart" aria-selected="true">🍩 分類</button>
-          <button id="reports-subtab-records" class="reports-subtab-btn" type="button" role="tab" data-reports-subtab="records" aria-selected="false">📋 明細</button>
+          <button id="reports-subtab-records" class="reports-subtab-btn active" type="button" role="tab" data-reports-subtab="records" aria-selected="true">📋 明細</button>
+          <button id="reports-subtab-chart" class="reports-subtab-btn" type="button" role="tab" data-reports-subtab="chart" aria-selected="false">🍩 分類</button>
         </div>
 
-        <div id="reports-pane-chart">
-          <section class="drawer-section" aria-label="分類圓餅圖">
-            <div class="drawer-month-bar" aria-label="支出分類月份切換">
-              <div class="drawer-month-center">
-                <button id="drawer-chart-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
-                <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
-                  <span id="drawer-chart-month-label" class="drawer-month-label tabular">2026年12月</span>
-                  <span class="drawer-month-caret" aria-hidden="true">▾</span>
-                  <input id="drawer-chart-month-picker" class="month-picker-input" type="month" aria-label="選擇支出分類月份">
-                </label>
-                <button id="drawer-chart-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
-              </div>
-              <div class="drawer-month-today-wrap">
-                <button id="drawer-chart-today-btn" class="mini-edit-pill" type="button">回當月</button>
-              </div>
-            </div>
-            <div class="drawer-sec-header">
-              <h3 id="drawer-chart-title" class="drawer-sec-title">🍩 分類</h3>
-              <span id="chart-subtitle" class="helper-text" style="margin:0;">點擊區塊查看佔比</span>
-            </div>
-            <div id="chart-container"></div>
-          </section>
-        </div>
-
-        <div id="reports-pane-records" class="hidden">
+        <div id="reports-pane-records">
           <section class="drawer-section" aria-label="當月收支與轉帳明細">
             <div class="drawer-month-bar" aria-label="收支明細月份切換">
               <div class="drawer-month-center">
@@ -4172,6 +4150,30 @@
               <button class="filter-pill" type="button" data-filter="transfer">轉帳</button>
             </div>
             <div id="tx-list-container"></div>
+          </section>
+        </div>
+
+        <div id="reports-pane-chart" class="hidden">
+          <section class="drawer-section" aria-label="分類圓餅圖">
+            <div class="drawer-month-bar" aria-label="支出分類月份切換">
+              <div class="drawer-month-center">
+                <button id="drawer-chart-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
+                <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
+                  <span id="drawer-chart-month-label" class="drawer-month-label tabular">2026年12月</span>
+                  <span class="drawer-month-caret" aria-hidden="true">▾</span>
+                  <input id="drawer-chart-month-picker" class="month-picker-input" type="month" aria-label="選擇支出分類月份">
+                </label>
+                <button id="drawer-chart-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
+              </div>
+              <div class="drawer-month-today-wrap">
+                <button id="drawer-chart-today-btn" class="mini-edit-pill" type="button">回當月</button>
+              </div>
+            </div>
+            <div class="drawer-sec-header">
+              <h3 id="drawer-chart-title" class="drawer-sec-title">🍩 分類</h3>
+              <span id="chart-subtitle" class="helper-text" style="margin:0;">點擊區塊查看佔比</span>
+            </div>
+            <div id="chart-container"></div>
           </section>
         </div>
       </div>
@@ -5242,7 +5244,7 @@
         installmentGroups: {},
         drawerOpen: false,
         activeDrawerTab: 'accounts', // 'accounts' | 'reports' | 'rules' | 'reconcile'
-        activeReportsSubtab: 'chart', // 'chart' (分類) | 'records' (明細)
+        activeReportsSubtab: 'records', // 'records' (明細，預設) | 'chart' (分類)
         drawerTabScrollMap: {}, // { [tabOrSubtabKey]: scrollTop }
         drawerScrollRestoreSeq: 0,
         restoringDrawerScroll: false,
@@ -6594,7 +6596,7 @@
 
       function getCurrentDrawerScrollKey() {
         if (state.activeDrawerTab === 'reports') {
-          return `reports:${state.activeReportsSubtab || 'chart'}`;
+          return `reports:${state.activeReportsSubtab || 'records'}`;
         }
         return state.activeDrawerTab || 'accounts';
       }
@@ -6651,8 +6653,8 @@
       }
 
       function setReportsSubtab(subtab, { skipScrollSave = false, skipScrollRestore = false } = {}) {
-        const nextSub = subtab === 'records' ? 'records' : 'chart';
-        const prevSub = state.activeReportsSubtab || 'chart';
+        const nextSub = subtab === 'chart' ? 'chart' : 'records';
+        const prevSub = state.activeReportsSubtab || 'records';
         if (!skipScrollSave && state.drawerOpen && state.activeDrawerTab === 'reports' && prevSub !== nextSub && el.drawerBody) {
           state.drawerTabScrollMap[`reports:${prevSub}`] = el.drawerBody.scrollTop;
         }
@@ -6693,7 +6695,7 @@
 
         const prevScrollKey = getCurrentDrawerScrollKey();
         const nextScrollKey = tabName === 'reports'
-          ? `reports:${requestedSubtab || state.activeReportsSubtab || 'chart'}`
+          ? `reports:${requestedSubtab || state.activeReportsSubtab || 'records'}`
           : tabName;
 
         if (state.drawerOpen && prevScrollKey === nextScrollKey) return;
@@ -6728,7 +6730,7 @@
 
         let loadPromise = null;
         if (tabName === 'reports') {
-          loadPromise = setReportsSubtab(requestedSubtab || state.activeReportsSubtab || 'chart', {
+          loadPromise = setReportsSubtab(requestedSubtab || state.activeReportsSubtab || 'records', {
             skipScrollSave: true,
             skipScrollRestore: true
           });
@@ -6945,9 +6947,18 @@
         ensureDrawerMonthDefaults();
         if (!wasOpen) {
           state.drawerTabScrollMap = {};
+          if (!tabName || tabName === 'reports' || tabName === 'records') {
+            state.activeReportsSubtab = 'records';
+          }
         }
         if (tabName) setDrawerTab(tabName);
-        else updateDrawerMonthBarsUI();
+        else {
+          if (!wasOpen && state.activeDrawerTab === 'reports') {
+            setReportsSubtab('records', { skipScrollSave: true, skipScrollRestore: true });
+          } else {
+            updateDrawerMonthBarsUI();
+          }
+        }
         if (!wasOpen) {
           resetDrawerScrollTop(false);
         }
@@ -12542,7 +12553,7 @@
           await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
 
           const activeTab = state.activeDrawerTab;
-          const activeReportsSub = state.activeReportsSubtab || 'chart';
+          const activeReportsSub = state.activeReportsSubtab || 'records';
           const targetRecYm = state.drawerRecordsMonth || state.currentMonth;
           const targetChartYm = state.drawerChartMonth || state.currentMonth;
 
