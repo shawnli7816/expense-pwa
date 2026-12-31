@@ -1238,21 +1238,21 @@
     }
 
     .rec-acct-type-btn[data-rec-acct-type="cash"].active {
-      background: #E4F1EE;
-      border: 1.5px solid rgba(18, 78, 69, 0.35);
-      color: #124E45;
+      background: #FEF3C7;
+      border: 1.5px solid #D97706;
+      color: #92400E;
     }
 
     .rec-acct-type-btn[data-rec-acct-type="card"].active {
-      background: #EBF2F7;
-      border: 1.5px solid rgba(37, 99, 235, 0.35);
-      color: #1D4ED8;
+      background: #F3E8FF;
+      border: 1.5px solid #7C3AED;
+      color: #5B21B6;
     }
 
     .rec-acct-type-btn[data-rec-acct-type="bank"].active {
-      background: #F4EFEA;
-      border: 1.5px solid rgba(138, 106, 78, 0.35);
-      color: #6B5039;
+      background: #DBEAFE;
+      border: 1.5px solid #2563EB;
+      color: #1E40AF;
     }
 
     .rec-account-select-lg {
@@ -2347,16 +2347,16 @@
     }
 
     .privacy-mask.drawer-total {
-      gap: 5px;
-      height: 36px;
-      min-height: 36px;
+      gap: 6px;
+      height: 32px;
+      min-height: 32px;
       line-height: 1;
     }
 
     .privacy-mask.drawer-total svg {
-      width: 12px;
-      height: 12px;
-      opacity: 0.9;
+      width: 13px;
+      height: 13px;
+      opacity: 0.85;
       flex-shrink: 0;
       display: block;
     }
@@ -2376,59 +2376,72 @@
       display: block;
     }
 
-    /* Drawer Total Balance Summary Card (Top of 帳戶總覽) */
+    /* Drawer Total Balance Bento Card (Top of 帳戶總覽) */
     .drawer-total-balance-card {
-      padding: 16px 20px;
-      border-radius: 18px;
-      background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+      padding: 18px 20px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #FFFFFF 0%, #EEF2FF 100%);
+      border: 1px solid #C7D2FE;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
     }
 
     .drawer-total-balance-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 14px;
+    }
+
+    .drawer-total-balance-main {
+      display: flex;
+      align-items: stretch;
       gap: 12px;
-      min-height: 36px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .drawer-total-balance-accent {
+      width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #7C3AED, #2563EB);
+      flex-shrink: 0;
+    }
+
+    .drawer-total-balance-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      min-width: 0;
     }
 
     .drawer-total-balance-label {
-      font-size: 14px;
-      font-weight: 500;
-      color: #CBD5E1;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #64748B;
       white-space: nowrap;
-      flex-shrink: 0;
-      line-height: 1;
-    }
-
-    .drawer-total-balance-right {
-      display: inline-flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-left: auto;
-      min-width: 0;
+      line-height: 1.2;
     }
 
     .drawer-total-balance-amount {
       display: inline-flex;
       align-items: center;
-      justify-content: flex-end;
-      font-size: 22px;
+      justify-content: flex-start;
+      font-size: 28px;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-      line-height: 1;
-      height: 36px;
-      min-height: 36px;
-      color: #FFFFFF;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      height: 32px;
+      min-height: 32px;
+      color: #0F172A;
       white-space: nowrap;
     }
 
-    .drawer-total-balance-amount.positive { color: #34D399; }
-    .drawer-total-balance-amount.negative { color: #FCA5A5; }
-    .drawer-total-balance-amount.is-masked { color: #CBD5E1; }
+    .drawer-total-balance-amount.positive { color: #059669; }
+    .drawer-total-balance-amount.negative { color: #E11D48; }
+    .drawer-total-balance-amount.is-masked { color: #64748B; }
 
     .drawer-privacy-btn {
       width: 30px;
@@ -2457,21 +2470,21 @@
     }
 
     .drawer-total-balance-card .drawer-privacy-btn {
-      width: 36px;
-      height: 36px;
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.2);
-      color: #FFFFFF;
+      width: 38px;
+      height: 38px;
+      background: #E0E7FF;
+      border-color: #C7D2FE;
+      color: #3730A3;
     }
 
     .drawer-total-balance-card .drawer-privacy-btn:active {
-      background: rgba(255, 255, 255, 0.22);
+      background: #C7D2FE;
     }
 
     .drawer-total-balance-card .drawer-privacy-btn[aria-pressed="true"] {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #FFFFFF;
+      background: #C7D2FE;
+      border-color: #A5B4FC;
+      color: #312E81;
     }
 
     .pill-tag {
@@ -2921,14 +2934,14 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
-      background: #EBF2F7;
-      color: #2B4C65;
-      border: 1px solid rgba(51, 92, 129, 0.24);
+      background: #DBEAFE;
+      color: #1E40AF;
+      border: 1px solid #2563EB;
       white-space: nowrap;
     }
 
-    .account-type-tag.cash { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.24); }
-    .account-type-tag.card { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.24); }
+    .account-type-tag.cash { background: #FEF3C7; color: #92400E; border-color: #D97706; }
+    .account-type-tag.card { background: #F3E8FF; color: #5B21B6; border-color: #7C3AED; }
 
     /* Edit Mode Bar */
     .edit-mode-bar {
@@ -2997,8 +3010,8 @@
       height: 38px;
       padding: 0 4px;
       border-radius: 10px;
-      border: 1px solid #E5E9F0;
-      background: var(--surface);
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
       color: var(--text-secondary);
       font-size: 12.5px;
       font-weight: 700;
@@ -3011,21 +3024,21 @@
     }
 
     .pay-btn.active-cash {
-      background: #E4F1EE;
-      border: 1.5px solid rgba(18, 78, 69, 0.35);
-      color: #124E45;
+      background: #FEF3C7;
+      border: 1.5px solid #D97706;
+      color: #92400E;
     }
 
     .pay-btn.active-card {
-      background: #EBF2F7;
-      border: 1.5px solid rgba(37, 99, 235, 0.35);
-      color: #1D4ED8;
+      background: #F3E8FF;
+      border: 1.5px solid #7C3AED;
+      color: #5B21B6;
     }
 
     .pay-btn.active-bank {
-      background: #F4EFEA;
-      border: 1.5px solid rgba(138, 106, 78, 0.35);
-      color: #6B5039;
+      background: #DBEAFE;
+      border: 1.5px solid #2563EB;
+      color: #1E40AF;
     }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
@@ -3603,29 +3616,25 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: #EBF2F7;
-      color: #2B4C65;
-      border: 1px solid rgba(51, 92, 129, 0.28);
+      background: #DBEAFE;
+      color: #1E40AF;
+      border: 1.5px solid #2563EB;
     }
 
-    .tx-badge.card { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.28); }
-    .tx-badge.transfer { background: var(--transfer-bg); color: var(--transfer); border-color: #BFDBFE; }
+    .tx-badge.cash { background: #FEF3C7; color: #92400E; border: 1.5px solid #D97706; }
+    .tx-badge.card { background: #F3E8FF; color: #5B21B6; border: 1.5px solid #7C3AED; }
+    .tx-badge.bank { background: #DBEAFE; color: #1E40AF; border: 1.5px solid #2563EB; }
+    .tx-badge.transfer { background: var(--transfer-bg); color: var(--transfer); border: 1px solid #BFDBFE; }
     .tx-badge.inst { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
 
     button.tx-badge.acct-clickable {
-      border: 1px solid rgba(51, 92, 129, 0.28);
       cursor: pointer;
       transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, border-color 0.15s;
     }
 
-    button.tx-badge.acct-clickable.card {
-      border-color: rgba(51, 92, 129, 0.28);
-    }
-
     button.tx-badge.acct-clickable:hover:not(:disabled) {
-      filter: brightness(0.97);
-      border-color: rgba(51, 92, 129, 0.46);
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      filter: brightness(0.96);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
 
     button.tx-badge.acct-clickable:active:not(:disabled) {
@@ -3633,8 +3642,15 @@
     }
 
     button.tx-badge.acct-clickable.active {
-      box-shadow: 0 0 0 2px rgba(51, 92, 129, 0.22);
-      border-color: #2B4C65;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.24);
+    }
+
+    button.tx-badge.acct-clickable.cash.active {
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.28);
+    }
+
+    button.tx-badge.acct-clickable.card.active {
+      box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.28);
     }
 
     button.tx-badge.acct-clickable:disabled {
@@ -4237,16 +4253,19 @@
       <div id="drawer-panel-accounts" class="drawer-panel" data-drawer-panel="accounts">
         <section class="drawer-section drawer-total-balance-card" aria-label="總收支結餘">
           <div class="drawer-total-balance-row">
-            <span id="hero-month-heading" class="drawer-total-balance-label">總收支結餘</span>
-            <div class="drawer-total-balance-right">
-              <span id="hero-balance" class="drawer-total-balance-amount tabular">$0</span>
-              <button id="toggle-balance-privacy-btn" class="drawer-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支結餘金額" title="隱藏金額">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                </svg>
-              </button>
+            <div class="drawer-total-balance-main">
+              <span class="drawer-total-balance-accent" aria-hidden="true"></span>
+              <div class="drawer-total-balance-stack">
+                <span id="hero-month-heading" class="drawer-total-balance-label">總收支結餘 · TWD</span>
+                <span id="hero-balance" class="drawer-total-balance-amount tabular">$0</span>
+              </div>
             </div>
+            <button id="toggle-balance-privacy-btn" class="drawer-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支結餘金額" title="隱藏金額">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
           </div>
         </section>
 
@@ -9444,6 +9463,7 @@
             Boolean(item.account && findAccountByKey('cash', item.account) && !findAccountByKey('bank', item.account))
             || (item.account === '現金' && !findAccountByKey('bank', item.account))
           );
+          const acctTypeClass = isCard ? 'card' : (isCashAcct ? 'cash' : 'bank');
           const acctIcon = isCard ? '💳' : (isCashAcct ? '💵' : '🏦');
           const acctLabel = item.account
             ? `${acctIcon} ${item.account}`
@@ -9457,12 +9477,12 @@
             const selectAttr = isDailyScope ? 'data-daily-acct-select-id' : 'data-tx-acct-select-id';
             const isSaving = state.quickAcctSavingId === item.id;
             const clickableLabel = acctLabel || '🏦 選擇帳戶';
-            badgeHtml += `<button type="button" class="tx-badge ${isCard ? 'card' : ''} acct-clickable ${isPickerOpen ? 'active' : ''}" ${toggleAttr}="${escapeHtml(item.id)}" title="點擊切換帳戶" ${isSaving ? 'disabled' : ''}>${isSaving ? '更新中...' : `${escapeHtml(clickableLabel)} ▾`}</button>`;
+            badgeHtml += `<button type="button" class="tx-badge ${acctTypeClass} acct-clickable ${isPickerOpen ? 'active' : ''}" ${toggleAttr}="${escapeHtml(item.id)}" title="點擊切換帳戶" ${isSaving ? 'disabled' : ''}>${isSaving ? '更新中...' : `${escapeHtml(clickableLabel)} ▾`}</button>`;
             if (isPickerOpen) {
               quickAcctHtml = buildQuickAccountSelectHtml(item, selectAttr, { includeAllTypes: includeAllAccountTypes });
             }
           } else if (acctLabel) {
-            badgeHtml += `<span class="tx-badge ${isCard ? 'card' : ''}">${escapeHtml(acctLabel)}</span>`;
+            badgeHtml += `<span class="tx-badge ${acctTypeClass}">${escapeHtml(acctLabel)}</span>`;
           }
           if (item.installment_info || item.installment_group_id) {
             const firstPeriodText = formatFirstPeriodBadgeText(item);
@@ -9578,7 +9598,7 @@
         const monthText = formatMonthLabel(state.currentMonth);
         if (el.monthLabel) el.monthLabel.textContent = monthText;
         if (el.monthPicker) el.monthPicker.value = state.currentMonth;
-        if (el.heroMonthHeading) el.heroMonthHeading.textContent = '總收支結餘';
+        if (el.heroMonthHeading) el.heroMonthHeading.textContent = '總收支結餘 · TWD';
         updateDrawerMonthBarsUI();
         if (el.dayPicker) el.dayPicker.value = state.heroDate;
         el.dailyDatePicker.value = state.bottomDate;
@@ -11652,10 +11672,11 @@
         const isAcctSaving = state.quickAcctSavingId === r.id;
         const isDeleting = state.deletingRecordId === r.id;
 
+        const recAcctTypeClass = acctObj.type === 'card' ? 'card' : (acctObj.type === 'cash' ? 'cash' : 'bank');
         const acctBadgeIcon = acctObj.type === 'card' ? '💳' : getAccountTypeIcon(acctObj.type);
         const acctBadgeName = r.account || acctObj.account_name || '帳戶';
         const cardTagHtml = !isTransfer
-          ? `<button type="button" class="tx-badge ${acctObj.type === 'card' ? 'card' : ''} acct-clickable ${isAcctOpen ? 'active' : ''}" style="flex-shrink:0;" data-rec-acct-toggle-id="${escapeHtml(r.id)}" title="點擊切換帳戶" ${isAcctSaving ? 'disabled' : ''}>${isAcctSaving ? '更新中...' : `${acctBadgeIcon} ${escapeHtml(acctBadgeName)} ▾`}</button>`
+          ? `<button type="button" class="tx-badge ${recAcctTypeClass} acct-clickable ${isAcctOpen ? 'active' : ''}" style="flex-shrink:0;" data-rec-acct-toggle-id="${escapeHtml(r.id)}" title="點擊切換帳戶" ${isAcctSaving ? 'disabled' : ''}>${isAcctSaving ? '更新中...' : `${acctBadgeIcon} ${escapeHtml(acctBadgeName)} ▾`}</button>`
           : '';
 
         const firstPeriodText = (!isTransfer && (r.installment_info || r.installment_group_id || r.first_installment_date || r.cycle_first_installment_date))
