@@ -2987,12 +2987,22 @@
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .pay-btn.active-cash,
-    .pay-btn.active-card,
+    .pay-btn.active-cash {
+      background: #FFFBEB;
+      border: 1.5px solid rgba(217, 119, 6, 0.45);
+      color: #B45309;
+    }
+
+    .pay-btn.active-card {
+      background: #EEF2FF;
+      border: 1.5px solid rgba(79, 70, 229, 0.4);
+      color: #3730A3;
+    }
+
     .pay-btn.active-bank {
-      background: #EBF2F7;
-      border: 1.5px solid rgba(51, 92, 129, 0.34);
-      color: #2B4C65;
+      background: #F0F9FF;
+      border: 1.5px solid rgba(2, 132, 199, 0.4);
+      color: #0369A1;
     }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
@@ -4197,13 +4207,6 @@
           <path d="M18 6 6 18M6 6l12 12"/>
         </svg>
       </button>
-    </div>
-
-    <div class="drawer-tabs" role="tablist" aria-label="抽屜分頁">
-      <button class="drawer-tab-btn active" type="button" role="tab" data-drawer-tab="accounts" aria-selected="true">帳戶總覽</button>
-      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="reports" aria-selected="false">每月報表</button>
-      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="rules" aria-selected="false">週期支付</button>
-      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="reconcile" aria-selected="false">對帳</button>
     </div>
 
     <div class="drawer-body">
@@ -6907,12 +6910,14 @@
         ensureDrawerMonthDefaults();
         state.activeDrawerTab = tabName;
         let activeBtn = null;
-        el.drawerTabBtns.forEach((btn) => {
-          const active = btn.dataset.drawerTab === tabName;
-          btn.classList.toggle('active', active);
-          btn.setAttribute('aria-selected', String(active));
-          if (active) activeBtn = btn;
-        });
+        if (el.drawerTabBtns && el.drawerTabBtns.length) {
+          el.drawerTabBtns.forEach((btn) => {
+            const active = btn.dataset.drawerTab === tabName;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+            if (active) activeBtn = btn;
+          });
+        }
         syncBottomTabBarActive();
         if (
           activeBtn
@@ -13897,9 +13902,11 @@
           }
         });
 
-        el.drawerTabBtns.forEach((btn) => {
-          btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
-        });
+        if (el.drawerTabBtns && el.drawerTabBtns.length) {
+          el.drawerTabBtns.forEach((btn) => {
+            btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
+          });
+        }
         if (el.reportsSubtabBtns) {
           el.reportsSubtabBtns.forEach((btn) => {
             btn.addEventListener('click', () => setReportsSubtab(btn.dataset.reportsSubtab));
