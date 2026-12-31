@@ -9974,8 +9974,8 @@
             let cycleHtml = '';
             if (cycle && cycle.start_date && cycle.end_date) {
               const dueText = card.payment_due_day
-                ? `繳款日 每月 ${card.payment_due_day} 日`
-                : (cycle.due_date ? `繳款日 ${cycle.due_date}` : '');
+                ? `繳款日：每月 ${card.payment_due_day} 日`
+                : (cycle.due_date ? `繳款日：${cycle.due_date}` : '');
               cycleHtml = `
                 <div class="billing-cycle-pill cycle-box tabular" style="margin-top:8px;">
                   <span class="rec-cycle-icon" aria-hidden="true">📅</span>
@@ -9986,8 +9986,8 @@
                 </div>
               `;
             } else if (card.statement_day || card.payment_due_day) {
-              const line1 = card.statement_day ? `結帳日 每月 ${card.statement_day} 日` : '';
-              const line2 = card.payment_due_day ? `繳款日 每月 ${card.payment_due_day} 日` : '';
+              const line1 = card.statement_day ? `結帳日：每月 ${card.statement_day} 日` : '';
+              const line2 = card.payment_due_day ? `繳款日：每月 ${card.payment_due_day} 日` : '';
               cycleHtml = `
                 <div class="billing-cycle-pill cycle-box tabular" style="margin-top:8px;">
                   <span class="rec-cycle-icon" aria-hidden="true">📅</span>
