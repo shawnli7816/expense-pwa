@@ -1946,6 +1946,10 @@
     }
 
     .rule-freq-badge {
+      display: inline-flex;
+      align-items: center;
+      width: auto;
+      flex: 0 0 auto;
       padding: 2px 8px;
       border-radius: 999px;
       background: #F1F5F9;
@@ -1953,23 +1957,26 @@
       color: #475569;
       font-size: 11px;
       font-weight: 700;
+      line-height: 1.35;
+      white-space: nowrap;
+      box-shadow: none;
     }
 
-    .rule-freq-badge.card {
+    .rule-freq-badge.pay-card {
       background: #F3E8FF;
-      border: 1.5px solid #7C3AED;
+      border: 1px solid #7C3AED;
       color: #5B21B6;
     }
 
-    .rule-freq-badge.cash {
+    .rule-freq-badge.pay-cash {
       background: #FEF3C7;
-      border: 1.5px solid #D97706;
+      border: 1px solid #D97706;
       color: #92400E;
     }
 
-    .rule-freq-badge.bank {
+    .rule-freq-badge.pay-bank {
       background: #DBEAFE;
-      border: 1.5px solid #2563EB;
+      border: 1px solid #2563EB;
       color: #1E40AF;
     }
 
@@ -9963,17 +9970,17 @@
           const rawPay = String(rule.payment_method ?? '').trim().toLowerCase();
           let payBadgeClass = '';
           if (isCardPayment(rawPay)) {
-            payBadgeClass = 'card';
+            payBadgeClass = 'pay-card';
           } else if (rawPay === 'bank' || rawPay === '銀行' || rawPay === '銀行轉帳') {
-            payBadgeClass = 'bank';
+            payBadgeClass = 'pay-bank';
           } else if (rule.account) {
             const hasCashAcct = Boolean(findAccountByKey('cash', rule.account));
             const hasBankAcct = Boolean(findAccountByKey('bank', rule.account));
-            if (hasBankAcct && !hasCashAcct) payBadgeClass = 'bank';
-            else if (hasCashAcct || rule.account === '現金') payBadgeClass = 'cash';
-            else if (rawPay === 'cash' || rawPay === '現金' || rawPay === '現金/轉帳') payBadgeClass = 'cash';
+            if (hasBankAcct && !hasCashAcct) payBadgeClass = 'pay-bank';
+            else if (hasCashAcct || rule.account === '現金') payBadgeClass = 'pay-cash';
+            else if (rawPay === 'cash' || rawPay === '現金' || rawPay === '現金/轉帳') payBadgeClass = 'pay-cash';
           } else if (rawPay === 'cash' || rawPay === '現金') {
-            payBadgeClass = 'cash';
+            payBadgeClass = 'pay-cash';
           }
           const payText = isCardPayment(rule.payment_method) ? '💳 信用卡' : '💵 現金/轉帳';
           const titleParts = getItemTitleParts(rule.category, rule.subcategory);
