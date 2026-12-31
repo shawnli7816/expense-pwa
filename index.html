@@ -399,8 +399,18 @@
       padding-bottom: 12px;
     }
 
-    .drawer-section.is-collapsed .drawer-sec-header {
+    .drawer-section.is-collapsible .drawer-sec-header {
       margin-bottom: 0;
+    }
+
+    .drawer-sec-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #EEF2F1;
+    }
+
+    .drawer-sec-body .drawer-sec-actions-row {
+      margin-bottom: 10px;
     }
 
     .drawer-sec-header {
@@ -682,16 +692,37 @@
     .drawer-total-pill {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       height: 26px;
+      min-height: 26px;
       font-size: 12.5px;
       font-weight: 800;
+      line-height: 1;
       color: #124E45;
       background: #E4F1EE;
-      border: 1px solid rgba(18, 78, 69, 0.18);
+      border: 1px solid rgba(18, 78, 69, 0.16);
       padding: 0 9px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    .drawer-total-pill.is-negative {
+      color: #BE123C;
+      background: #FFF1F2;
+      border-color: rgba(190, 18, 60, 0.18);
+    }
+
+    .drawer-total-pill.is-card-used {
+      color: #2B4C65;
+      background: #EBF2F7;
+      border-color: rgba(51, 92, 129, 0.2);
+    }
+
+    .drawer-total-pill.is-masked {
+      color: #475569;
+      background: #F1F5F4;
+      border-color: rgba(71, 85, 105, 0.14);
     }
 
     .drawer-list {
@@ -2309,12 +2340,28 @@
       display: block;
     }
 
+    .privacy-mask.drawer-pill {
+      gap: 3px;
+      height: 16px;
+      min-height: 16px;
+      line-height: 1;
+    }
+
+    .privacy-mask.drawer-pill svg {
+      width: 8px;
+      height: 8px;
+      opacity: 0.85;
+      flex-shrink: 0;
+      display: block;
+    }
+
     /* Drawer Total Balance Summary Card (Top of 帳戶總覽) */
     .drawer-total-balance-card {
-      padding: 13px 14px;
-      background: #E4F1EE;
-      border: 1px solid rgba(18, 78, 69, 0.16);
-      box-shadow: 0 2px 8px rgba(18, 78, 69, 0.06);
+      padding: 14px 15px;
+      border-radius: 16px;
+      background: #124E45;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 20px rgba(18, 78, 69, 0.22);
     }
 
     .drawer-total-balance-row {
@@ -2328,7 +2375,7 @@
     .drawer-total-balance-label {
       font-size: 14px;
       font-weight: 800;
-      color: #124E45;
+      color: #DCEAE6;
       white-space: nowrap;
       flex-shrink: 0;
       line-height: 1;
@@ -2353,13 +2400,13 @@
       line-height: 1;
       height: 30px;
       min-height: 30px;
-      color: var(--text);
+      color: #FFFFFF;
       white-space: nowrap;
     }
 
-    .drawer-total-balance-amount.positive { color: var(--income); }
-    .drawer-total-balance-amount.negative { color: var(--expense); }
-    .drawer-total-balance-amount.is-masked { color: var(--text-secondary); }
+    .drawer-total-balance-amount.positive { color: #6EE7B7; }
+    .drawer-total-balance-amount.negative { color: #FCA5A5; }
+    .drawer-total-balance-amount.is-masked { color: #DCEAE6; }
 
     .drawer-privacy-btn {
       width: 30px;
@@ -2388,19 +2435,19 @@
     }
 
     .drawer-total-balance-card .drawer-privacy-btn {
-      background: rgba(255, 255, 255, 0.78);
-      border-color: rgba(18, 78, 69, 0.18);
-      color: #124E45;
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(220, 234, 230, 0.28);
+      color: #FFFFFF;
     }
 
     .drawer-total-balance-card .drawer-privacy-btn:active {
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.24);
     }
 
     .drawer-total-balance-card .drawer-privacy-btn[aria-pressed="true"] {
-      background: rgba(18, 78, 69, 0.12);
-      border-color: rgba(18, 78, 69, 0.28);
-      color: #124E45;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(220, 234, 230, 0.44);
+      color: #FFFFFF;
     }
 
     .pill-tag {
@@ -4149,51 +4196,61 @@
           </div>
         </section>
 
-        <section class="drawer-section" aria-label="現金帳戶">
-          <div class="drawer-sec-header stack">
-            <div class="drawer-sec-top-row">
-              <button id="drawer-toggle-cash-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-cash-list">
-                <svg id="drawer-cash-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-                <span>💵 現金</span>
-                <span id="drawer-cash-count" class="drawer-count-pill tabular">0</span>
-              </button>
-              <span id="drawer-cash-total" class="drawer-total-pill tabular">$0</span>
-            </div>
+        <section class="drawer-section is-collapsible" aria-label="現金帳戶">
+          <div class="drawer-sec-header">
+            <button id="drawer-toggle-cash-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-cash-body">
+              <svg id="drawer-cash-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              <span>💵 現金</span>
+              <span id="drawer-cash-count" class="drawer-count-pill tabular">0</span>
+            </button>
+            <span id="drawer-cash-total" class="drawer-total-pill tabular">$0</span>
+          </div>
+          <div id="drawer-cash-body" class="drawer-sec-body">
             <div class="drawer-sec-actions-row">
               <button id="drawer-withdraw-btn" class="text-action-btn" type="button">提款至現金</button>
               <button id="drawer-add-cash-btn" class="text-action-btn" type="button">＋新增現金</button>
             </div>
+            <div id="drawer-cash-list" class="drawer-list"></div>
           </div>
-          <div id="drawer-cash-list" class="drawer-list"></div>
         </section>
 
-        <section class="drawer-section" aria-label="銀行帳戶">
+        <section class="drawer-section is-collapsible" aria-label="銀行帳戶">
           <div class="drawer-sec-header">
-            <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-list">
+            <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-body">
               <svg id="drawer-bank-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
               <span>🏦 銀行帳戶</span>
               <span id="drawer-bank-count" class="drawer-count-pill tabular">0</span>
             </button>
-            <button id="drawer-add-acct-btn" class="text-action-btn" type="button">＋新增</button>
+            <span id="drawer-bank-total" class="drawer-total-pill tabular">$0</span>
           </div>
-          <div id="drawer-bank-list" class="drawer-list"></div>
-          <div id="drawer-sort-bank-footer" class="drawer-sort-footer">
-            <button id="drawer-sort-bank-btn" class="sort-pill-btn sort-toggle-btn" type="button">↕ 調整順序</button>
+          <div id="drawer-bank-body" class="drawer-sec-body">
+            <div class="drawer-sec-actions-row">
+              <button id="drawer-add-acct-btn" class="text-action-btn" type="button">＋新增</button>
+            </div>
+            <div id="drawer-bank-list" class="drawer-list"></div>
+            <div id="drawer-sort-bank-footer" class="drawer-sort-footer">
+              <button id="drawer-sort-bank-btn" class="sort-pill-btn sort-toggle-btn" type="button">↕ 調整順序</button>
+            </div>
           </div>
         </section>
 
-        <section class="drawer-section" aria-label="信用卡額度總覽">
+        <section class="drawer-section is-collapsible" aria-label="信用卡額度總覽">
           <div class="drawer-sec-header">
-            <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-credit-list">
+            <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-card-body">
               <svg id="drawer-card-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
               <span>💳 信用卡額度總覽</span>
               <span id="drawer-card-count" class="drawer-count-pill tabular">0</span>
             </button>
-            <button id="drawer-add-card-btn" class="text-action-btn" type="button">＋新增卡</button>
+            <span id="drawer-card-total" class="drawer-total-pill tabular">$0</span>
           </div>
-          <div id="drawer-credit-list" class="drawer-list"></div>
-          <div id="drawer-sort-card-footer" class="drawer-sort-footer">
-            <button id="drawer-sort-card-btn" class="sort-pill-btn sort-toggle-btn" type="button">↕ 調整順序</button>
+          <div id="drawer-card-body" class="drawer-sec-body">
+            <div class="drawer-sec-actions-row">
+              <button id="drawer-add-card-btn" class="text-action-btn" type="button">＋新增卡</button>
+            </div>
+            <div id="drawer-credit-list" class="drawer-list"></div>
+            <div id="drawer-sort-card-footer" class="drawer-sort-footer">
+              <button id="drawer-sort-card-btn" class="sort-pill-btn sort-toggle-btn" type="button">↕ 調整順序</button>
+            </div>
           </div>
         </section>
       </div>
@@ -5454,16 +5511,21 @@
         drawerToggleBankBtn: document.getElementById('drawer-toggle-bank-btn'),
         drawerBankChevron: document.getElementById('drawer-bank-chevron'),
         drawerBankCount: document.getElementById('drawer-bank-count'),
+        drawerBankTotal: document.getElementById('drawer-bank-total'),
+        drawerBankBody: document.getElementById('drawer-bank-body'),
         drawerBankList: document.getElementById('drawer-bank-list'),
         drawerToggleCashBtn: document.getElementById('drawer-toggle-cash-btn'),
         drawerCashChevron: document.getElementById('drawer-cash-chevron'),
         drawerCashCount: document.getElementById('drawer-cash-count'),
         drawerCashTotal: document.getElementById('drawer-cash-total'),
+        drawerCashBody: document.getElementById('drawer-cash-body'),
         drawerAddCashBtn: document.getElementById('drawer-add-cash-btn'),
         drawerCashList: document.getElementById('drawer-cash-list'),
         drawerToggleCardBtn: document.getElementById('drawer-toggle-card-btn'),
         drawerCardChevron: document.getElementById('drawer-card-chevron'),
         drawerCardCount: document.getElementById('drawer-card-count'),
+        drawerCardTotal: document.getElementById('drawer-card-total'),
+        drawerCardBody: document.getElementById('drawer-card-body'),
         drawerSortBankFooter: document.getElementById('drawer-sort-bank-footer'),
         drawerSortBankBtn: document.getElementById('drawer-sort-bank-btn'),
         drawerSortCardFooter: document.getElementById('drawer-sort-card-footer'),
@@ -9600,64 +9662,113 @@
         `;
       }
 
+      function renderDrawerCategoryTotalPill(pillEl, amount, opts = {}) {
+        if (!pillEl) return;
+        const safeAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+        const isMasked = Boolean(state.hideBalance);
+        const isCardUsed = Boolean(opts.isCardUsed);
+        pillEl.classList.toggle('is-masked', isMasked);
+        pillEl.classList.toggle('is-negative', !isMasked && !isCardUsed && safeAmount < 0);
+        pillEl.classList.toggle('is-card-used', !isMasked && isCardUsed && safeAmount > 0);
+        if (isMasked) {
+          pillEl.innerHTML = buildPrivacyDiamondsHtml(3, 'drawer-pill');
+        } else {
+          pillEl.textContent = formatMoney(safeAmount);
+        }
+      }
+
       function renderDrawerAccountOverview() {
-        // Block 1 (Top): Cash Accounts (with balance total pill, no sort button)
-        const cashAccounts = getSortedAccountsByType('cash');
-        const totalCash = cashAccounts.reduce((sum, a) => sum + (isAccountIncludedInTotal(a) ? getDisplayLiquidAccountMetrics(a).balance : 0), 0);
-        el.drawerCashCount.textContent = String(cashAccounts.length);
-        el.drawerCashTotal.textContent = formatMoney(totalCash);
+        // Block 1 (Top): Cash Accounts
+        const cashAccounts = getSortedAccountsByType('cash') || [];
+        const totalCash = Math.round(cashAccounts.reduce((sum, a) => {
+          if (!isAccountIncludedInTotal(a)) return sum;
+          const m = getDisplayLiquidAccountMetrics(a);
+          return sum + (Number(m && m.balance) || 0);
+        }, 0) * 100) / 100;
+        if (el.drawerCashCount) el.drawerCashCount.textContent = String(cashAccounts.length);
+        renderDrawerCategoryTotalPill(el.drawerCashTotal, totalCash);
 
         const cashCollapsed = Boolean(state.collapsedCashAccounts);
-        el.drawerCashList.classList.toggle('hidden', cashCollapsed);
-        el.drawerToggleCashBtn.setAttribute('aria-expanded', String(!cashCollapsed));
-        el.drawerToggleCashBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cashCollapsed);
-
-        if (cashAccounts.length === 0) {
-          el.drawerCashList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立現金帳戶，請點上方「＋新增現金」。</div>`;
-        } else {
-          el.drawerCashList.innerHTML = cashAccounts.map((acc) => renderLiquidAccountCardHtml(acc, 'cash', false)).join('');
+        if (el.drawerCashBody) el.drawerCashBody.classList.toggle('hidden', cashCollapsed);
+        if (el.drawerCashList) el.drawerCashList.classList.toggle('hidden', cashCollapsed);
+        if (el.drawerToggleCashBtn) {
+          el.drawerToggleCashBtn.setAttribute('aria-expanded', String(!cashCollapsed));
+          el.drawerToggleCashBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cashCollapsed);
         }
 
-        // Block 2: Bank Accounts (independent bottom sort button, no total pill)
-        const bankAccounts = getSortedAccountsByType('bank');
-        el.drawerBankCount.textContent = String(bankAccounts.length);
+        if (el.drawerCashList) {
+          if (cashAccounts.length === 0) {
+            el.drawerCashList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立現金帳戶，請點上方「＋新增現金」。</div>`;
+          } else {
+            el.drawerCashList.innerHTML = cashAccounts.map((acc) => renderLiquidAccountCardHtml(acc, 'cash', false)).join('');
+          }
+        }
+
+        // Block 2: Bank Accounts
+        const bankAccounts = getSortedAccountsByType('bank') || [];
+        const totalBank = Math.round(bankAccounts.reduce((sum, a) => {
+          if (!isAccountIncludedInTotal(a)) return sum;
+          const m = getDisplayLiquidAccountMetrics(a);
+          return sum + (Number(m && m.balance) || 0);
+        }, 0) * 100) / 100;
+        if (el.drawerBankCount) el.drawerBankCount.textContent = String(bankAccounts.length);
+        renderDrawerCategoryTotalPill(el.drawerBankTotal, totalBank);
 
         const bankCollapsed = Boolean(state.collapsedBankAccounts);
-        el.drawerBankList.classList.toggle('hidden', bankCollapsed);
-        el.drawerToggleBankBtn.setAttribute('aria-expanded', String(!bankCollapsed));
-        el.drawerToggleBankBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', bankCollapsed);
-
-        const isSortingBanks = Boolean(state.sortingBankAccounts);
-        el.drawerSortBankFooter.classList.toggle('hidden', bankCollapsed || bankAccounts.length < 2);
-        el.drawerSortBankBtn.classList.toggle('active', isSortingBanks);
-        el.drawerSortBankBtn.textContent = isSortingBanks
-          ? (state.savingAccountOrder ? '儲存中...' : '✓ 完成')
-          : '↕ 調整順序';
-        el.drawerSortBankBtn.disabled = Boolean(state.savingAccountOrder);
-
-        if (bankAccounts.length === 0) {
-          el.drawerBankList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立銀行帳戶，請點上方「＋新增」。</div>`;
-        } else {
-          el.drawerBankList.innerHTML = bankAccounts.map((acc) => renderLiquidAccountCardHtml(acc, 'bank', isSortingBanks)).join('');
+        if (el.drawerBankBody) el.drawerBankBody.classList.toggle('hidden', bankCollapsed);
+        if (el.drawerBankList) el.drawerBankList.classList.toggle('hidden', bankCollapsed);
+        if (el.drawerToggleBankBtn) {
+          el.drawerToggleBankBtn.setAttribute('aria-expanded', String(!bankCollapsed));
+          el.drawerToggleBankBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', bankCollapsed);
         }
 
-        // Block 3: Credit Cards listed individually (independent bottom sort button, no total remaining pill)
-        const cardAccounts = getSortedAccountsByType('card');
-        el.drawerCardCount.textContent = String(cardAccounts.length);
+        const isSortingBanks = Boolean(state.sortingBankAccounts);
+        if (el.drawerSortBankFooter) el.drawerSortBankFooter.classList.toggle('hidden', bankCollapsed || bankAccounts.length < 2);
+        if (el.drawerSortBankBtn) {
+          el.drawerSortBankBtn.classList.toggle('active', isSortingBanks);
+          el.drawerSortBankBtn.textContent = isSortingBanks
+            ? (state.savingAccountOrder ? '儲存中...' : '✓ 完成')
+            : '↕ 調整順序';
+          el.drawerSortBankBtn.disabled = Boolean(state.savingAccountOrder);
+        }
+
+        if (el.drawerBankList) {
+          if (bankAccounts.length === 0) {
+            el.drawerBankList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立銀行帳戶，請點上方「＋新增」。</div>`;
+          } else {
+            el.drawerBankList.innerHTML = bankAccounts.map((acc) => renderLiquidAccountCardHtml(acc, 'bank', isSortingBanks)).join('');
+          }
+        }
+
+        // Block 3: Credit Cards listed individually
+        const cardAccounts = getSortedAccountsByType('card') || [];
+        const totalCardUsed = Math.round(cardAccounts.reduce((sum, card) => {
+          if (!isAccountIncludedInTotal(card)) return sum;
+          const cm = getCardCreditMetrics(card);
+          return sum + (Number(cm && cm.adjustedUsed) || 0);
+        }, 0) * 100) / 100;
+        if (el.drawerCardCount) el.drawerCardCount.textContent = String(cardAccounts.length);
+        renderDrawerCategoryTotalPill(el.drawerCardTotal, totalCardUsed, { isCardUsed: true });
 
         const cardCollapsed = Boolean(state.collapsedCardAccounts);
-        el.drawerCreditList.classList.toggle('hidden', cardCollapsed);
-        el.drawerToggleCardBtn.setAttribute('aria-expanded', String(!cardCollapsed));
-        el.drawerToggleCardBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cardCollapsed);
+        if (el.drawerCardBody) el.drawerCardBody.classList.toggle('hidden', cardCollapsed);
+        if (el.drawerCreditList) el.drawerCreditList.classList.toggle('hidden', cardCollapsed);
+        if (el.drawerToggleCardBtn) {
+          el.drawerToggleCardBtn.setAttribute('aria-expanded', String(!cardCollapsed));
+          el.drawerToggleCardBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cardCollapsed);
+        }
 
         const isSortingCards = Boolean(state.sortingCardAccounts);
-        el.drawerSortCardFooter.classList.toggle('hidden', cardCollapsed || cardAccounts.length < 2);
-        el.drawerSortCardBtn.classList.toggle('active', isSortingCards);
-        el.drawerSortCardBtn.textContent = isSortingCards
-          ? (state.savingAccountOrder ? '儲存中...' : '✓ 完成')
-          : '↕ 調整順序';
-        el.drawerSortCardBtn.disabled = Boolean(state.savingAccountOrder);
+        if (el.drawerSortCardFooter) el.drawerSortCardFooter.classList.toggle('hidden', cardCollapsed || cardAccounts.length < 2);
+        if (el.drawerSortCardBtn) {
+          el.drawerSortCardBtn.classList.toggle('active', isSortingCards);
+          el.drawerSortCardBtn.textContent = isSortingCards
+            ? (state.savingAccountOrder ? '儲存中...' : '✓ 完成')
+            : '↕ 調整順序';
+          el.drawerSortCardBtn.disabled = Boolean(state.savingAccountOrder);
+        }
 
+        if (!el.drawerCreditList) return;
         if (cardAccounts.length === 0) {
           el.drawerCreditList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立信用卡帳戶，點上方「＋新增卡」可追蹤每張卡的獨立額度與帳單週期。</div>`;
         } else {
@@ -10235,6 +10346,7 @@
         }
         updateBalancePrivacyBtnUI();
         renderSummary();
+        renderDrawerAccountOverview();
       }
 
       function renderSummary() {
