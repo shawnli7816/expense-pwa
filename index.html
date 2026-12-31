@@ -2719,17 +2719,19 @@
       height: 36px;
       padding: 0 11px;
       border-radius: 10px;
-      border: 1.5px solid #99f6e4;
-      background: #f0fdfa;
-      color: var(--brand-dark);
+      border: 1px solid rgba(18, 78, 69, 0.22);
+      background: #F4F9F7;
+      color: #124E45;
       font-size: 12.5px;
       font-weight: 700;
       white-space: nowrap;
       flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .daily-today-btn:active {
-      background: var(--brand-soft);
+      background: #E4F1EE;
+      border-color: #124E45;
     }
 
     .text-action-btn {
@@ -2827,8 +2829,8 @@
 
     /* Payment / Transfer Panel */
     .payment-panel {
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
       border-radius: 14px;
       padding: 12px;
       margin-bottom: 14px;
@@ -2853,7 +2855,7 @@
       height: 38px;
       padding: 0 4px;
       border-radius: 10px;
-      border: 1.5px solid var(--border);
+      border: 1px solid #E2E8F0;
       background: var(--surface);
       color: var(--text-secondary);
       font-size: 12.5px;
@@ -2863,11 +2865,16 @@
       justify-content: center;
       gap: 4px;
       white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .pay-btn.active-cash { background: #f0fdfa; border-color: var(--brand); color: var(--brand-dark); }
-    .pay-btn.active-bank { background: var(--transfer-bg); border-color: var(--transfer); color: var(--transfer); }
-    .pay-btn.active-card { background: var(--indigo-bg); border-color: var(--indigo); color: var(--indigo); }
+    .pay-btn.active-cash,
+    .pay-btn.active-bank,
+    .pay-btn.active-card {
+      background: #E4F1EE;
+      border-color: #124E45;
+      color: #124E45;
+    }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
 
@@ -2952,7 +2959,7 @@
     .installment-box {
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px dashed var(--border-strong);
+      border-top: 1px dashed #E2E8F0;
     }
 
     .installment-row {
@@ -2982,9 +2989,9 @@
       margin-top: 9px;
       padding: 8px 10px;
       border-radius: 10px;
-      background: var(--indigo-bg);
-      border: 1px solid var(--indigo-border);
-      color: #3730a3;
+      background: #E4F1EE;
+      border: 1px solid rgba(18, 78, 69, 0.18);
+      color: #124E45;
       font-size: 12.5px;
       font-weight: 600;
       line-height: 1.45;
@@ -3129,20 +3136,26 @@
       gap: 5px;
       padding: 7px 11px;
       border-radius: 11px;
-      background: var(--surface-muted);
-      border: 1.5px solid var(--border);
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
       font-size: 13px;
       font-weight: 600;
       color: var(--text-secondary);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
     }
 
     .cat-chip:active { transform: scale(0.96); }
-    .cat-chip.selected-expense { background: var(--expense-bg); border-color: var(--expense); color: var(--expense); }
-    .cat-chip.selected-income { background: var(--income-bg); border-color: var(--income); color: var(--income); }
+    .cat-chip.selected-expense,
+    .cat-chip.selected-income {
+      background: #E4F1EE;
+      border-color: #124E45;
+      color: #124E45;
+      font-weight: 700;
+    }
 
     .subcat-box {
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
       border-radius: 13px;
       padding: 10px 11px;
       margin-bottom: 14px;
@@ -3163,7 +3176,7 @@
       padding: 6px 4px;
       border-radius: 999px;
       background: var(--surface);
-      border: 1.5px solid var(--border);
+      border: 1px solid #E2E8F0;
       font-size: 12.5px;
       font-weight: 600;
       line-height: 1.25;
@@ -3188,8 +3201,13 @@
       }
     }
 
-    .subcat-chip.selected-expense { background: var(--expense-bg); border-color: var(--expense); color: var(--expense); }
-    .subcat-chip.selected-income { background: var(--income-bg); border-color: var(--income); color: var(--income); }
+    .subcat-chip.selected-expense,
+    .subcat-chip.selected-income {
+      background: #E4F1EE;
+      border-color: #124E45;
+      color: #124E45;
+      font-weight: 700;
+    }
 
     /* Date Picker Row with Quick "今天" */
     .date-picker-row { display: flex; align-items: center; gap: 8px; }
@@ -3199,9 +3217,9 @@
       height: 44px;
       padding: 0 13px;
       border-radius: 12px;
-      background: #f0fdfa;
-      border: 1.5px solid #99f6e4;
-      color: var(--brand-dark);
+      background: #F4F9F7;
+      border: 1px solid rgba(18, 78, 69, 0.22);
+      color: #124E45;
       font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
@@ -3421,27 +3439,28 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: var(--bg);
-      color: var(--text-secondary);
+      background: #F4F7F6;
+      color: #334155;
     }
 
-    .tx-badge.card { background: var(--indigo-bg); color: var(--indigo); }
+    .tx-badge.card { background: #F4F7F6; color: #334155; }
     .tx-badge.transfer { background: var(--transfer-bg); color: var(--transfer); }
     .tx-badge.inst { background: #F1F5F4; color: #475569; border: 1px solid #E2E8F0; }
 
     button.tx-badge.acct-clickable {
-      border: 1px solid rgba(15, 23, 42, 0.1);
+      border: 1px solid #D5DFDC;
       cursor: pointer;
       transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, border-color 0.15s;
     }
 
     button.tx-badge.acct-clickable.card {
-      border-color: rgba(79, 70, 229, 0.24);
+      border-color: #D5DFDC;
     }
 
     button.tx-badge.acct-clickable:hover:not(:disabled) {
-      filter: brightness(0.95);
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+      filter: brightness(0.97);
+      border-color: rgba(18, 78, 69, 0.35);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
     }
 
     button.tx-badge.acct-clickable:active:not(:disabled) {
@@ -3449,8 +3468,8 @@
     }
 
     button.tx-badge.acct-clickable.active {
-      box-shadow: 0 0 0 2px var(--brand);
-      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(18, 78, 69, 0.25);
+      border-color: #124E45;
     }
 
     button.tx-badge.acct-clickable:disabled {
