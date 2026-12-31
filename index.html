@@ -2481,18 +2481,16 @@
     }
 
     /* Quick Drawer Shortcut Row */
-    /* LINE-style Fixed Bottom Tab Bar */
+    /* LINE-style Fixed Bottom Tab Bar (Deep Forest Green) */
     .bottom-tab-bar {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
       z-index: 40;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+      background: #124E45;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 -4px 14px rgba(10, 42, 37, 0.18);
       padding-top: 6px;
       padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     }
@@ -2514,7 +2512,7 @@
       gap: 2px;
       padding: 4px 2px;
       border-radius: 10px;
-      color: var(--text-secondary);
+      color: #DCEAE6;
       font-size: 11px;
       font-weight: 700;
       line-height: 1.2;
@@ -2522,10 +2520,11 @@
       transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
     }
 
-    .bottom-tab-btn:active {
-      background: var(--surface-muted);
-      color: var(--brand);
-      transform: scale(0.95);
+    .bottom-tab-btn:active,
+    .bottom-tab-btn.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      transform: scale(0.96);
     }
 
     .bottom-tab-ico {
@@ -2902,19 +2901,23 @@
       border-top: 1px dashed var(--border-strong);
     }
 
-    .installment-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-    .inst-chip {
-      padding: 6px 10px;
-      border-radius: 9px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text-secondary);
+    .installment-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
-    .inst-chip.active { background: var(--indigo-bg); border-color: var(--indigo); color: var(--indigo); }
+    .installment-row-label {
+      margin: 0;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .installment-row .sh-select-trigger,
+    .installment-row select {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
 
     .installment-preview {
       margin-top: 9px;
@@ -4480,15 +4483,17 @@
             </div>
 
             <div id="installment-box" class="installment-box hidden">
-              <span class="field-label" style="margin-bottom:6px;">分期期數</span>
-              <div id="installment-chips" class="installment-chips">
-                <button type="button" class="inst-chip active" data-inst="1">1 期（一次付清）</button>
-                <button type="button" class="inst-chip" data-inst="3">3 期</button>
-                <button type="button" class="inst-chip" data-inst="6">6 期</button>
-                <button type="button" class="inst-chip" data-inst="12">12 期</button>
-                <button type="button" class="inst-chip" data-inst="18">18 期</button>
-                <button type="button" class="inst-chip" data-inst="24">24 期</button>
-                <button type="button" class="inst-chip" data-inst="custom">自訂</button>
+              <div class="installment-row">
+                <label class="field-label installment-row-label" for="installment-select">分期期數</label>
+                <select id="installment-select" class="select-input" aria-label="分期期數" style="flex:1;">
+                  <option value="1">1 期（一次付清）</option>
+                  <option value="3">3 期</option>
+                  <option value="6">6 期</option>
+                  <option value="12">12 期</option>
+                  <option value="18">18 期</option>
+                  <option value="24">24 期</option>
+                  <option value="custom">自訂</option>
+                </select>
               </div>
               <div id="custom-inst-wrap" class="input-group hidden" style="margin-top:8px;margin-bottom:0;">
                 <input id="custom-inst-input" class="text-input tabular" type="number" inputmode="numeric" min="2" max="60" placeholder="輸入自訂期數（例如：9、36）" style="height:38px;">
@@ -5497,7 +5502,7 @@
         txAccountRow: document.getElementById('tx-account-row'),
         txAccount: document.getElementById('tx-account'),
         installmentBox: document.getElementById('installment-box'),
-        installmentChips: document.getElementById('installment-chips'),
+        installmentSelect: document.getElementById('installment-select'),
         customInstWrap: document.getElementById('custom-inst-wrap'),
         customInstInput: document.getElementById('custom-inst-input'),
         installmentPreview: document.getElementById('installment-preview'),
@@ -9793,13 +9798,15 @@
         el.installmentBox.classList.toggle('hidden', !showInst);
         el.customInstWrap.classList.toggle('hidden', !(showInst && state.isCustomInstallment));
 
-        el.installmentChips.querySelectorAll('.inst-chip').forEach((chip) => {
-          const val = chip.dataset.inst;
-          const active = val === 'custom'
-            ? state.isCustomInstallment
-            : (!state.isCustomInstallment && Number(val) === state.installments);
-          chip.classList.toggle('active', active);
-        });
+        if (el.installmentSelect) {
+          const targetVal = state.isCustomInstallment ? 'custom' : String(state.installments || 1);
+          if (el.installmentSelect.value !== targetVal) {
+            el.installmentSelect.value = targetVal;
+          }
+          if (typeof syncCustomSelectTrigger === 'function') {
+            syncCustomSelectTrigger(el.installmentSelect);
+          }
+        }
 
         updateInstallmentPreview();
       }
@@ -14789,20 +14796,21 @@
           updatePaymentUI();
         });
 
-        // Installment selection
-        el.installmentChips.addEventListener('click', (e) => {
-          const chip = e.target.closest('.inst-chip');
-          if (!chip) return;
-          if (chip.dataset.inst === 'custom') {
-            state.isCustomInstallment = true;
+        // Installment selection (dropdown)
+        if (el.installmentSelect) {
+          el.installmentSelect.addEventListener('change', () => {
+            const val = el.installmentSelect.value;
+            if (val === 'custom') {
+              state.isCustomInstallment = true;
+              updatePaymentUI(el.txAccount.value);
+              el.customInstInput.focus();
+              return;
+            }
+            state.isCustomInstallment = false;
+            state.installments = Number(val) || 1;
             updatePaymentUI(el.txAccount.value);
-            el.customInstInput.focus();
-            return;
-          }
-          state.isCustomInstallment = false;
-          state.installments = Number(chip.dataset.inst) || 1;
-          updatePaymentUI(el.txAccount.value);
-        });
+          });
+        }
 
         el.customInstInput.addEventListener('input', updateInstallmentPreview);
         el.txAmount.addEventListener('input', updateInstallmentPreview);
