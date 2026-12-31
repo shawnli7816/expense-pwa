@@ -2898,14 +2898,14 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
-      background: #F1F5F9;
-      color: #334155;
-      border: 1px solid #E2E8F0;
+      background: #EBF2F7;
+      color: #2B4C65;
+      border: 1px solid rgba(51, 92, 129, 0.24);
       white-space: nowrap;
     }
 
-    .account-type-tag.cash { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
-    .account-type-tag.card { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+    .account-type-tag.cash { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.24); }
+    .account-type-tag.card { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.24); }
 
     /* Edit Mode Bar */
     .edit-mode-bar {
@@ -2987,22 +2987,12 @@
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .pay-btn.active-cash {
-      background: #FFFBEB;
-      border: 1.5px solid rgba(217, 119, 6, 0.45);
-      color: #B45309;
-    }
-
-    .pay-btn.active-card {
-      background: #EEF2FF;
-      border: 1.5px solid rgba(79, 70, 229, 0.4);
-      color: #3730A3;
-    }
-
+    .pay-btn.active-cash,
+    .pay-btn.active-card,
     .pay-btn.active-bank {
-      background: #F0F9FF;
-      border: 1.5px solid rgba(2, 132, 199, 0.4);
-      color: #0369A1;
+      background: #EBF2F7;
+      border: 1.5px solid rgba(51, 92, 129, 0.34);
+      color: #2B4C65;
     }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
@@ -3580,27 +3570,28 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      background: #F1F5F9;
-      color: #334155;
+      background: #EBF2F7;
+      color: #2B4C65;
+      border: 1px solid rgba(51, 92, 129, 0.28);
     }
 
-    .tx-badge.card { background: #EFF6FF; color: #1D4ED8; }
-    .tx-badge.transfer { background: var(--transfer-bg); color: var(--transfer); }
-    .tx-badge.inst { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .tx-badge.card { background: #EBF2F7; color: #2B4C65; border-color: rgba(51, 92, 129, 0.28); }
+    .tx-badge.transfer { background: var(--transfer-bg); color: var(--transfer); border-color: #BFDBFE; }
+    .tx-badge.inst { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
 
     button.tx-badge.acct-clickable {
-      border: 1px solid #E2E8F0;
+      border: 1px solid rgba(51, 92, 129, 0.28);
       cursor: pointer;
       transition: filter 0.15s, transform 0.12s, box-shadow 0.15s, border-color 0.15s;
     }
 
     button.tx-badge.acct-clickable.card {
-      border-color: #DBEAFE;
+      border-color: rgba(51, 92, 129, 0.28);
     }
 
     button.tx-badge.acct-clickable:hover:not(:disabled) {
       filter: brightness(0.97);
-      border-color: rgba(37, 99, 235, 0.35);
+      border-color: rgba(51, 92, 129, 0.46);
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
     }
 
@@ -3609,8 +3600,8 @@
     }
 
     button.tx-badge.acct-clickable.active {
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
-      border-color: #2563EB;
+      box-shadow: 0 0 0 2px rgba(51, 92, 129, 0.22);
+      border-color: #2B4C65;
     }
 
     button.tx-badge.acct-clickable:disabled {
@@ -3625,9 +3616,9 @@
       display: inline-block;
       font-size: 11.5px;
       font-weight: 600;
-      color: #B45309;
-      background: #FFFBEB;
-      border: 1px solid #FDE68A;
+      color: #475569;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
       padding: 2px 8px;
       border-radius: 7px;
     }
@@ -4223,7 +4214,7 @@
             <span id="hero-month-heading" class="drawer-total-balance-label">總收支結餘</span>
             <div class="drawer-total-balance-right">
               <span id="hero-balance" class="drawer-total-balance-amount tabular">$0</span>
-              <button id="toggle-balance-privacy-btn" class="drawer-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支結餘與當日收支金額" title="隱藏金額">
+              <button id="toggle-balance-privacy-btn" class="drawer-privacy-btn" type="button" aria-pressed="false" aria-label="隱藏總收支結餘金額" title="隱藏金額">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
                   <circle cx="12" cy="12" r="3"/>
@@ -4258,7 +4249,6 @@
               <span>🏦 銀行帳戶</span>
               <span id="drawer-bank-count" class="drawer-count-pill tabular">0</span>
             </button>
-            <span id="drawer-bank-total" class="drawer-total-pill tabular">$0</span>
           </div>
           <div id="drawer-bank-body" class="drawer-sec-body">
             <div class="drawer-sec-actions-row">
@@ -4278,7 +4268,6 @@
               <span>💳 信用卡額度總覽</span>
               <span id="drawer-card-count" class="drawer-count-pill tabular">0</span>
             </button>
-            <span id="drawer-card-total" class="drawer-total-pill tabular">$0</span>
           </div>
           <div id="drawer-card-body" class="drawer-sec-body">
             <div class="drawer-sec-actions-row">
@@ -5548,7 +5537,6 @@
         drawerToggleBankBtn: document.getElementById('drawer-toggle-bank-btn'),
         drawerBankChevron: document.getElementById('drawer-bank-chevron'),
         drawerBankCount: document.getElementById('drawer-bank-count'),
-        drawerBankTotal: document.getElementById('drawer-bank-total'),
         drawerBankBody: document.getElementById('drawer-bank-body'),
         drawerBankList: document.getElementById('drawer-bank-list'),
         drawerToggleCashBtn: document.getElementById('drawer-toggle-cash-btn'),
@@ -5561,7 +5549,6 @@
         drawerToggleCardBtn: document.getElementById('drawer-toggle-card-btn'),
         drawerCardChevron: document.getElementById('drawer-card-chevron'),
         drawerCardCount: document.getElementById('drawer-card-count'),
-        drawerCardTotal: document.getElementById('drawer-card-total'),
         drawerCardBody: document.getElementById('drawer-card-body'),
         drawerSortBankFooter: document.getElementById('drawer-sort-bank-footer'),
         drawerSortBankBtn: document.getElementById('drawer-sort-bank-btn'),
@@ -9712,23 +9699,16 @@
         `;
       }
 
-      function renderDrawerCategoryTotalPill(pillEl, amount, opts = {}) {
+      function renderDrawerCategoryTotalPill(pillEl, amount) {
         if (!pillEl) return;
         const safeAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
-        const isMasked = Boolean(state.hideBalance);
-        const isCardUsed = Boolean(opts.isCardUsed);
-        pillEl.classList.toggle('is-masked', isMasked);
-        pillEl.classList.toggle('is-negative', !isMasked && !isCardUsed && safeAmount < 0);
-        pillEl.classList.toggle('is-card-used', !isMasked && isCardUsed && safeAmount > 0);
-        if (isMasked) {
-          pillEl.innerHTML = buildPrivacyDiamondsHtml(3, 'drawer-pill');
-        } else {
-          pillEl.textContent = formatMoney(safeAmount);
-        }
+        pillEl.classList.remove('is-masked', 'is-card-used');
+        pillEl.classList.toggle('is-negative', safeAmount < 0);
+        pillEl.textContent = formatMoney(safeAmount);
       }
 
       function renderDrawerAccountOverview() {
-        // Block 1 (Top): Cash Accounts
+        // Block 1 (Top): Cash Accounts (shows cash total summary, always unmasked)
         const cashAccounts = getSortedAccountsByType('cash') || [];
         const totalCash = Math.round(cashAccounts.reduce((sum, a) => {
           if (!isAccountIncludedInTotal(a)) return sum;
@@ -9754,15 +9734,9 @@
           }
         }
 
-        // Block 2: Bank Accounts
+        // Block 2: Bank Accounts (header shows title + count only, no right total pill)
         const bankAccounts = getSortedAccountsByType('bank') || [];
-        const totalBank = Math.round(bankAccounts.reduce((sum, a) => {
-          if (!isAccountIncludedInTotal(a)) return sum;
-          const m = getDisplayLiquidAccountMetrics(a);
-          return sum + (Number(m && m.balance) || 0);
-        }, 0) * 100) / 100;
         if (el.drawerBankCount) el.drawerBankCount.textContent = String(bankAccounts.length);
-        renderDrawerCategoryTotalPill(el.drawerBankTotal, totalBank);
 
         const bankCollapsed = Boolean(state.collapsedBankAccounts);
         if (el.drawerBankBody) el.drawerBankBody.classList.toggle('hidden', bankCollapsed);
@@ -9790,15 +9764,9 @@
           }
         }
 
-        // Block 3: Credit Cards listed individually
+        // Block 3: Credit Cards listed individually (header shows title + count only, no right total pill)
         const cardAccounts = getSortedAccountsByType('card') || [];
-        const totalCardUsed = Math.round(cardAccounts.reduce((sum, card) => {
-          if (!isAccountIncludedInTotal(card)) return sum;
-          const cm = getCardCreditMetrics(card);
-          return sum + (Number(cm && cm.adjustedUsed) || 0);
-        }, 0) * 100) / 100;
         if (el.drawerCardCount) el.drawerCardCount.textContent = String(cardAccounts.length);
-        renderDrawerCategoryTotalPill(el.drawerCardTotal, totalCardUsed, { isCardUsed: true });
 
         const cardCollapsed = Boolean(state.collapsedCardAccounts);
         if (el.drawerCardBody) el.drawerCardBody.classList.toggle('hidden', cardCollapsed);
@@ -10380,7 +10348,7 @@
         if (!btn) return;
         const hidden = Boolean(state.hideBalance);
         btn.setAttribute('aria-pressed', String(hidden));
-        btn.setAttribute('aria-label', hidden ? '顯示總收支與當日收支金額' : '隱藏總收支與當日收支金額');
+        btn.setAttribute('aria-label', hidden ? '顯示總收支結餘金額' : '隱藏總收支結餘金額');
         btn.title = hidden ? '顯示金額' : '隱藏金額';
         btn.innerHTML = hidden
           ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7a10.645 10.645 0 0 0 20 0"/><path d="m4 14 1.726-2.05"/><path d="m9 17 .722-3.25"/><path d="m15 17-.722-3.25"/><path d="m20 14-1.726-2.05"/></svg>'
@@ -10396,7 +10364,6 @@
         }
         updateBalancePrivacyBtnUI();
         renderSummary();
-        renderDrawerAccountOverview();
       }
 
       function renderSummary() {
