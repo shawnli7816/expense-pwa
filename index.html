@@ -443,9 +443,9 @@
     }
 
     .drawer-collapse-btn {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
       padding: 3px 6px 3px 0;
       border-radius: 8px;
       background: transparent;
@@ -456,6 +456,14 @@
       min-height: 30px;
       min-width: 0;
       white-space: nowrap;
+    }
+
+    .drawer-collapse-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      flex-shrink: 0;
     }
 
     .drawer-collapse-btn:active { background: var(--surface-muted); }
@@ -1217,8 +1225,8 @@
     .rec-acct-type-btn {
       padding: 7px 4px;
       border-radius: 10px;
-      border: 1.5px solid var(--border);
-      background: var(--surface-muted);
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 700;
@@ -1226,13 +1234,25 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      transition: all 0.15s;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .rec-acct-type-btn.active {
-      background: #EFF6FF;
-      border-color: #2563EB;
+    .rec-acct-type-btn[data-rec-acct-type="cash"].active {
+      background: #E4F1EE;
+      border: 1.5px solid rgba(18, 78, 69, 0.35);
+      color: #124E45;
+    }
+
+    .rec-acct-type-btn[data-rec-acct-type="card"].active {
+      background: #EBF2F7;
+      border: 1.5px solid rgba(37, 99, 235, 0.35);
       color: #1D4ED8;
+    }
+
+    .rec-acct-type-btn[data-rec-acct-type="bank"].active {
+      background: #F4EFEA;
+      border: 1.5px solid rgba(138, 106, 78, 0.35);
+      color: #6B5039;
     }
 
     .rec-account-select-lg {
@@ -2328,8 +2348,8 @@
 
     .privacy-mask.drawer-total {
       gap: 5px;
-      height: 30px;
-      min-height: 30px;
+      height: 36px;
+      min-height: 36px;
       line-height: 1;
     }
 
@@ -2358,8 +2378,8 @@
 
     /* Drawer Total Balance Summary Card (Top of 帳戶總覽) */
     .drawer-total-balance-card {
-      padding: 14px 15px;
-      border-radius: 16px;
+      padding: 16px 20px;
+      border-radius: 18px;
       background: linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%);
       border: 1px solid rgba(255, 255, 255, 0.12);
       box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
@@ -2369,13 +2389,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      min-height: 30px;
+      gap: 12px;
+      min-height: 36px;
     }
 
     .drawer-total-balance-label {
       font-size: 14px;
-      font-weight: 800;
+      font-weight: 500;
       color: #CBD5E1;
       white-space: nowrap;
       flex-shrink: 0;
@@ -2386,7 +2406,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
       margin-left: auto;
       min-width: 0;
     }
@@ -2397,10 +2417,11 @@
       justify-content: flex-end;
       font-size: 22px;
       font-weight: 800;
+      font-variant-numeric: tabular-nums;
       letter-spacing: -0.02em;
       line-height: 1;
-      height: 30px;
-      min-height: 30px;
+      height: 36px;
+      min-height: 36px;
       color: #FFFFFF;
       white-space: nowrap;
     }
@@ -2436,8 +2457,10 @@
     }
 
     .drawer-total-balance-card .drawer-privacy-btn {
+      width: 36px;
+      height: 36px;
       background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.2);
       color: #FFFFFF;
     }
 
@@ -2988,21 +3011,21 @@
     }
 
     .pay-btn.active-cash {
-      background: #FFFBEB;
-      border: 1.5px solid rgba(217, 119, 6, 0.45);
-      color: #B45309;
+      background: #E4F1EE;
+      border: 1.5px solid rgba(18, 78, 69, 0.35);
+      color: #124E45;
     }
 
     .pay-btn.active-card {
-      background: #EEF2FF;
-      border: 1.5px solid rgba(79, 70, 229, 0.4);
-      color: #3730A3;
+      background: #EBF2F7;
+      border: 1.5px solid rgba(37, 99, 235, 0.35);
+      color: #1D4ED8;
     }
 
     .pay-btn.active-bank {
-      background: #F0F9FF;
-      border: 1.5px solid rgba(2, 132, 199, 0.4);
-      color: #0369A1;
+      background: #F4EFEA;
+      border: 1.5px solid rgba(138, 106, 78, 0.35);
+      color: #6B5039;
     }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
@@ -4231,7 +4254,8 @@
           <div class="drawer-sec-header">
             <button id="drawer-toggle-cash-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-cash-body">
               <svg id="drawer-cash-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-              <span>💵 現金</span>
+              <span class="drawer-collapse-ico" aria-hidden="true">💵</span>
+              <span>現金</span>
               <span id="drawer-cash-count" class="drawer-count-pill tabular">0</span>
             </button>
             <span id="drawer-cash-total" class="drawer-total-pill tabular">$0</span>
@@ -4249,7 +4273,8 @@
           <div class="drawer-sec-header">
             <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-body">
               <svg id="drawer-bank-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-              <span>🏦 銀行帳戶</span>
+              <span class="drawer-collapse-ico" aria-hidden="true">🏦</span>
+              <span>銀行帳戶</span>
               <span id="drawer-bank-count" class="drawer-count-pill tabular">0</span>
             </button>
           </div>
@@ -4268,7 +4293,8 @@
           <div class="drawer-sec-header">
             <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-card-body">
               <svg id="drawer-card-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-              <span>💳 信用卡額度總覽</span>
+              <span class="drawer-collapse-ico" aria-hidden="true">💳</span>
+              <span>信用卡額度總覽</span>
               <span id="drawer-card-count" class="drawer-count-pill tabular">0</span>
             </button>
           </div>
