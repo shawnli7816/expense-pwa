@@ -2689,6 +2689,7 @@
       box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.18);
       padding-top: 6px;
       padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      overflow: visible;
     }
 
     .bottom-tab-bar-inner {
@@ -2760,9 +2761,10 @@
     }
 
     .bottom-tab-center-btn {
-      width: 46px;
-      height: 46px;
-      margin: 0 auto;
+      width: 54px;
+      height: 54px;
+      align-self: flex-start;
+      margin: -5px auto -6px;
       padding: 0;
       border-radius: 999px;
       background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%);
@@ -2772,14 +2774,14 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 1px;
+      gap: 1.5px;
       box-shadow: 0 2px 8px rgba(2, 132, 199, 0.36);
       transition: transform 0.12s ease, box-shadow 0.16s ease, border-color 0.16s ease, filter 0.12s ease;
     }
 
     .bottom-tab-center-btn.active {
-      border-color: rgba(255, 255, 255, 0.5);
-      box-shadow: 0 3px 12px rgba(56, 189, 248, 0.44), 0 0 0 2px rgba(56, 189, 248, 0.26);
+      border-color: rgba(255, 255, 255, 0.52);
+      box-shadow: 0 3px 12px rgba(56, 189, 248, 0.44), 0 0 0 2px rgba(56, 189, 248, 0.24);
     }
 
     .bottom-tab-center-btn:active {
@@ -2788,14 +2790,14 @@
     }
 
     .bottom-tab-center-btn svg {
-      width: 17px;
-      height: 17px;
+      width: 19px;
+      height: 19px;
       display: block;
       flex-shrink: 0;
     }
 
     .bottom-tab-center-label {
-      font-size: 9.5px;
+      font-size: 10.5px;
       font-weight: 800;
       line-height: 1.05;
       letter-spacing: 0.02em;
