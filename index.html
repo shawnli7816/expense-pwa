@@ -403,6 +403,29 @@
       margin-bottom: 0;
     }
 
+    .drawer-section.is-collapsible.is-collapsed,
+    .drawer-section.is-collapsible .drawer-sec-header {
+      cursor: pointer;
+    }
+
+    .drawer-section.is-collapsible .drawer-collapse-btn {
+      flex: 1 1 auto;
+    }
+
+    .item-icon-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .item-title-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
     .drawer-sec-body {
       margin-top: 10px;
       padding-top: 10px;
@@ -1120,6 +1143,9 @@
     }
 
     .rec-collapse-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 12px;
       font-weight: 700;
       color: var(--text-secondary);
@@ -1424,6 +1450,9 @@
     }
 
     .rec-pay-card-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 12.5px;
       font-weight: 800;
       color: var(--text);
@@ -4339,7 +4368,7 @@
           </div>
         </section>
 
-        <section class="drawer-section is-collapsible" aria-label="現金帳戶">
+        <section class="drawer-section is-collapsible" data-collapse-group="cash" aria-label="現金帳戶">
           <div class="drawer-sec-header">
             <button id="drawer-toggle-cash-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-cash-body">
               <svg id="drawer-cash-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -4358,7 +4387,7 @@
           </div>
         </section>
 
-        <section class="drawer-section is-collapsible" aria-label="銀行帳戶">
+        <section class="drawer-section is-collapsible" data-collapse-group="bank" aria-label="銀行帳戶">
           <div class="drawer-sec-header">
             <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-body">
               <svg id="drawer-bank-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -4378,7 +4407,7 @@
           </div>
         </section>
 
-        <section class="drawer-section is-collapsible" aria-label="信用卡額度總覽">
+        <section class="drawer-section is-collapsible" data-collapse-group="card" aria-label="信用卡額度總覽">
           <div class="drawer-sec-header">
             <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-card-body">
               <svg id="drawer-card-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -4529,7 +4558,7 @@
           <!-- Collapsible Custom Date Range -->
           <div class="rec-collapse-box">
             <button id="rec-custom-range-toggle" class="rec-collapse-toggle" type="button" aria-expanded="false" aria-controls="rec-date-grid-wrap">
-              <span class="rec-collapse-label">🗓️ 自訂區間</span>
+              <span class="rec-collapse-label"><span class="item-title-ico" aria-hidden="true">🗓️</span><span>自訂區間</span></span>
               <span class="rec-collapse-right">
                 <span id="rec-custom-range-summary" class="rec-collapse-meta tabular">尚未指定</span>
                 <svg class="rec-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4554,7 +4583,7 @@
           <!-- Collapsible Credit Card Bill Payment Box (card accounts only) -->
           <div id="rec-pay-card-box" class="rec-pay-card-box hidden">
             <button id="rec-pay-card-toggle" class="rec-pay-card-toggle" type="button" aria-expanded="false" aria-controls="rec-pay-card-body">
-              <span class="rec-pay-card-title">💳 繳卡費</span>
+              <span class="rec-pay-card-title"><span class="item-title-ico" aria-hidden="true">💳</span><span>繳卡費</span></span>
               <span class="rec-collapse-right">
                 <span id="rec-pay-header-status" class="rec-pay-header-meta tabular">未繳費</span>
                 <svg class="rec-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -10053,7 +10082,7 @@
             <div class="rule-card ${rule.enabled ? '' : 'paused'}" data-rule-id="${escapeHtml(rule.id)}">
               <div class="rule-top">
                 <div class="rule-title-group">
-                  <span style="font-weight:800;font-size:14px;">${getCategoryIcon(rule.category, rule.type)} ${escapeHtml(titleParts.primary)}</span>
+                  <span class="item-icon-title" style="font-weight:800;font-size:14px;"><span class="item-title-ico" aria-hidden="true">${getCategoryIcon(rule.category, rule.type)}</span><span>${escapeHtml(titleParts.primary)}</span></span>
                   ${secondaryTitleHtml}
                   <span class="rule-freq-badge ${payBadgeClass} tabular">${escapeHtml(freqText)}</span>
                 </div>
@@ -11760,8 +11789,8 @@
           : r.category;
         const recTitleParts = !isTransfer ? getItemTitleParts(r.category, subcat) : null;
         const titleHtml = isTransfer
-          ? `<span style="font-weight:700;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isCardPaymentTransfer ? '💳' : getCategoryIcon(r.category, r.type)} ${escapeHtml(title)}</span>`
-          : `<span style="font-weight:700;font-size:13.5px;color:var(--text);white-space:nowrap;">${getCategoryIcon(r.category, r.type)} ${escapeHtml(recTitleParts.primary)}</span>${recTitleParts.secondary ? `<span class="tx-subcat" style="white-space:nowrap;">· ${escapeHtml(recTitleParts.secondary)}</span>` : ''}`;
+          ? `<span class="item-icon-title" style="font-weight:700;font-size:13.5px;min-width:0;"><span class="item-title-ico" aria-hidden="true">${isCardPaymentTransfer ? '💳' : getCategoryIcon(r.category, r.type)}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(title)}</span></span>`
+          : `<span class="item-icon-title" style="font-weight:700;font-size:13.5px;color:var(--text);white-space:nowrap;"><span class="item-title-ico" aria-hidden="true">${getCategoryIcon(r.category, r.type)}</span><span>${escapeHtml(recTitleParts.primary)}</span></span>${recTitleParts.secondary ? `<span class="tx-subcat" style="white-space:nowrap;">· ${escapeHtml(recTitleParts.secondary)}</span>` : ''}`;
         const amtColor = acctObj.type === 'card'
           ? (signed >= 0 ? 'var(--expense)' : 'var(--income)')
           : (signed >= 0 ? 'var(--income)' : 'var(--expense)');
@@ -14087,20 +14116,34 @@
           el.dailyExpenseSubtotal.addEventListener('click', () => openDrawer('records'));
         }
 
-        el.drawerToggleCashBtn.addEventListener('click', () => {
-          state.collapsedCashAccounts = !state.collapsedCashAccounts;
+        const toggleAccountOverviewSection = (group) => {
+          if (group === 'cash') {
+            state.collapsedCashAccounts = !state.collapsedCashAccounts;
+          } else if (group === 'bank') {
+            state.collapsedBankAccounts = !state.collapsedBankAccounts;
+            if (state.collapsedBankAccounts) state.sortingBankAccounts = false;
+          } else if (group === 'card') {
+            state.collapsedCardAccounts = !state.collapsedCardAccounts;
+            if (state.collapsedCardAccounts) state.sortingCardAccounts = false;
+          } else {
+            return;
+          }
           persistDrawerAccountPrefs();
           renderDrawerAccountOverview();
+        };
+
+        el.drawerToggleCashBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleAccountOverviewSection('cash');
         });
 
-        el.drawerToggleBankBtn.addEventListener('click', () => {
-          state.collapsedBankAccounts = !state.collapsedBankAccounts;
-          if (state.collapsedBankAccounts) state.sortingBankAccounts = false;
-          persistDrawerAccountPrefs();
-          renderDrawerAccountOverview();
+        el.drawerToggleBankBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleAccountOverviewSection('bank');
         });
 
-        el.drawerSortBankBtn.addEventListener('click', async () => {
+        el.drawerSortBankBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
           if (state.savingAccountOrder) return;
           if (state.sortingBankAccounts) {
             await saveAccountOrderToBackend('bank', { exitSortMode: true, reloadAfter: true });
@@ -14114,14 +14157,13 @@
           renderDrawerAccountOverview();
         });
 
-        el.drawerToggleCardBtn.addEventListener('click', () => {
-          state.collapsedCardAccounts = !state.collapsedCardAccounts;
-          if (state.collapsedCardAccounts) state.sortingCardAccounts = false;
-          persistDrawerAccountPrefs();
-          renderDrawerAccountOverview();
+        el.drawerToggleCardBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleAccountOverviewSection('card');
         });
 
-        el.drawerSortCardBtn.addEventListener('click', async () => {
+        el.drawerSortCardBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
           if (state.savingAccountOrder) return;
           if (state.sortingCardAccounts) {
             await saveAccountOrderToBackend('card', { exitSortMode: true, reloadAfter: true });
@@ -14135,9 +14177,17 @@
           renderDrawerAccountOverview();
         });
 
-        el.drawerAddAcctBtn.addEventListener('click', () => openAccountModal('', 'bank'));
-        el.drawerAddCashBtn.addEventListener('click', () => openAccountModal('', 'cash'));
-        el.drawerWithdrawBtn.addEventListener('click', () => {
+        document.querySelectorAll('#drawer-panel-accounts .drawer-section.is-collapsible[data-collapse-group]').forEach((sec) => {
+          sec.addEventListener('click', (e) => {
+            if (e.target.closest('button, a, input, select, textarea, label, [data-drag-handle], .drawer-sec-body')) return;
+            toggleAccountOverviewSection(sec.dataset.collapseGroup);
+          });
+        });
+
+        el.drawerAddAcctBtn.addEventListener('click', (e) => { e.stopPropagation(); openAccountModal('', 'bank'); });
+        el.drawerAddCashBtn.addEventListener('click', (e) => { e.stopPropagation(); openAccountModal('', 'cash'); });
+        el.drawerWithdrawBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           closeDrawer();
           if (state.editingId) resetFormToAddMode(false);
           state.entryType = 'transfer';
