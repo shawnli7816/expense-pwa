@@ -7235,6 +7235,10 @@
           state.entryType = 'transfer';
           state.installments = 1;
           state.isCustomInstallment = false;
+          if (!state.editingId) {
+            if (el.txFromAccount) el.txFromAccount.value = '';
+            if (el.txToAccount) el.txToAccount.value = '';
+          }
         } else {
           return;
         }
@@ -10141,8 +10145,8 @@
 
         const currentVal = preferredAccount || el.txAccount.value;
         const placeholderText = isCard
-          ? (matching.length ? '選擇信用卡（選填）' : '尚未新增信用卡（請至選單新增）')
-          : (matching.length ? '選擇銀行帳戶（帳戶扣款）' : '尚未新增銀行帳戶（請至選單新增）');
+          ? (matching.length ? '請選擇信用卡（選填）' : '尚未新增信用卡（請至選單新增）')
+          : (matching.length ? '請選擇銀行帳戶' : '尚未新增銀行帳戶（請至選單新增）');
 
         let optionsHtml = `<option value="">${escapeHtml(placeholderText)}</option>`;
         for (const acc of matching) {
@@ -10159,16 +10163,16 @@
         el.txAccount.innerHTML = optionsHtml;
         if (preferredAccount) el.txAccount.value = preferredAccount;
         else if (currentVal && matching.some((a) => a.account_name === currentVal)) el.txAccount.value = currentVal;
-        else if (matching.length > 0 && !state.editingId) el.txAccount.value = matching[0].account_name;
         else el.txAccount.value = '';
+
+        if (typeof syncCustomSelectTrigger === 'function') {
+          syncCustomSelectTrigger(el.txAccount);
+        }
       }
 
       function populateTransferSelects(preferredFrom = '', preferredTo = '') {
         const isWithdraw = state.transferMode === 'withdraw';
         const banks = getSortedAccountsByType('bank');
-        const cashes = getSortedAccountsByType('cash');
-        const liquid = [...banks, ...cashes];
-        const fromSource = isWithdraw ? (banks.length > 0 ? banks : liquid) : liquid;
 
         const curFrom = preferredFrom || el.txFromAccount.value;
         const curTo = preferredTo || el.txToAccount.value;
@@ -10179,33 +10183,46 @@
             const bal = getDisplayLiquidAccountMetrics(acc).balance;
             html += `<option value="${escapeHtml(acc.account_name)}">${getAccountTypeIcon(acc.type)} ${escapeHtml(acc.account_name)} (${formatMoney(bal)})</option>`;
           }
-          if (extraVal && !list.some((a) => a.account_name === extraVal)) {
+          if (extraVal && state.editingId && !list.some((a) => a.account_name === extraVal)) {
             html += `<option value="${escapeHtml(extraVal)}">${escapeHtml(extraVal)}（原紀錄）</option>`;
           }
           return html;
         };
 
         el.txFromAccount.innerHTML = buildOpts(
-          fromSource,
+          banks,
           isWithdraw
-            ? (banks.length ? '選擇提款銀行帳戶' : '尚未新增銀行帳戶')
-            : (liquid.length ? '選擇轉出帳戶' : '尚未新增銀行／現金帳戶'),
+            ? (banks.length ? '請選擇提款銀行帳戶' : '尚未新增銀行帳戶')
+            : (banks.length ? '請選擇轉出銀行帳戶' : '尚未新增銀行帳戶'),
           preferredFrom
         );
 
         el.txToAccount.innerHTML = buildOpts(
-          liquid,
-          liquid.length ? '選擇轉入帳戶' : '尚未新增銀行／現金帳戶',
+          banks,
+          banks.length ? '請選擇轉入銀行帳戶' : '尚未新增銀行帳戶',
           preferredTo
         );
 
-        if (preferredFrom) el.txFromAccount.value = preferredFrom;
-        else if (curFrom && fromSource.some((a) => a.account_name === curFrom)) el.txFromAccount.value = curFrom;
-        else if (fromSource.length > 0) el.txFromAccount.value = fromSource[0].account_name;
+        if (preferredFrom && (banks.some((a) => a.account_name === preferredFrom) || state.editingId)) {
+          el.txFromAccount.value = preferredFrom;
+        } else if (curFrom && banks.some((a) => a.account_name === curFrom)) {
+          el.txFromAccount.value = curFrom;
+        } else {
+          el.txFromAccount.value = '';
+        }
 
-        if (preferredTo) el.txToAccount.value = preferredTo;
-        else if (curTo && liquid.some((a) => a.account_name === curTo)) el.txToAccount.value = curTo;
-        else if (liquid.length > 1) el.txToAccount.value = liquid[1].account_name;
+        if (preferredTo && (banks.some((a) => a.account_name === preferredTo) || state.editingId)) {
+          el.txToAccount.value = preferredTo;
+        } else if (curTo && banks.some((a) => a.account_name === curTo)) {
+          el.txToAccount.value = curTo;
+        } else {
+          el.txToAccount.value = '';
+        }
+
+        if (typeof syncCustomSelectTrigger === 'function') {
+          syncCustomSelectTrigger(el.txFromAccount);
+          syncCustomSelectTrigger(el.txToAccount);
+        }
 
         const cashTarget = getDefaultCashAccountName();
         el.withdrawCashName.textContent = cashTarget;
@@ -13794,13 +13811,14 @@
           if (isTransfer) {
             el.txAmount.value = '';
             el.txNote.value = '';
+            if (el.txFromAccount) el.txFromAccount.value = '';
+            if (el.txToAccount) el.txToAccount.value = '';
+            populateTransferSelects();
             showToast(state.transferMode === 'withdraw' ? '已完成提款至現金（背景同步中）' : '已完成帳戶轉帳（背景同步中）', 'success');
           } else {
             const defaultMethod = getDefaultPaymentMethodForEntryType(state.entryType);
-            const prevMethod = state.paymentMethod;
-            const keepAcct = prevMethod === defaultMethod ? el.txAccount.value : '';
             state.paymentMethod = defaultMethod;
-            if (prevMethod !== defaultMethod && el.txAccount) el.txAccount.value = '';
+            if (el.txAccount) el.txAccount.value = '';
             el.txAmount.value = '';
             el.txNote.value = '';
             if (state.isCustomCategory) el.customCatInput.value = '';
@@ -13811,7 +13829,7 @@
             state.isCustomInstallment = false;
             el.customInstInput.value = '';
             renderSubcategoryChips();
-            updatePaymentUI(keepAcct);
+            updatePaymentUI('');
             const writtenCount = optimisticRecords.length;
             showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期（背景同步中）` : '已新增紀錄（背景同步中）', 'success');
           }
@@ -13868,14 +13886,15 @@
             invalidateDrawerMonthCache(date);
             el.txAmount.value = '';
             el.txNote.value = '';
+            if (el.txFromAccount) el.txFromAccount.value = '';
+            if (el.txToAccount) el.txToAccount.value = '';
+            populateTransferSelects();
             showToast(state.transferMode === 'withdraw' ? '已完成提款至現金' : '已完成帳戶轉帳', 'success');
           } else {
             invalidateDrawerMonthCache(expectedInstallments > 1 ? 'all' : date);
             const defaultMethod = getDefaultPaymentMethodForEntryType(state.entryType);
-            const prevMethod = state.paymentMethod;
-            const keepAcct = prevMethod === defaultMethod ? el.txAccount.value : '';
             state.paymentMethod = defaultMethod;
-            if (prevMethod !== defaultMethod && el.txAccount) el.txAccount.value = '';
+            if (el.txAccount) el.txAccount.value = '';
             el.txAmount.value = '';
             el.txNote.value = '';
             if (state.isCustomCategory) el.customCatInput.value = '';
@@ -13886,7 +13905,7 @@
             state.isCustomInstallment = false;
             el.customInstInput.value = '';
             renderSubcategoryChips();
-            updatePaymentUI(keepAcct);
+            updatePaymentUI('');
             const writtenCount = Number(result.count) || expectedInstallments;
             showToast(writtenCount > 1 ? `已新增 ${writtenCount} 期分期紀錄` : '已新增紀錄', 'success');
           }
@@ -15136,6 +15155,10 @@
           const prevFrom = el.txFromAccount.value;
           el.txFromAccount.value = el.txToAccount.value;
           el.txToAccount.value = prevFrom;
+          if (typeof syncCustomSelectTrigger === 'function') {
+            syncCustomSelectTrigger(el.txFromAccount);
+            syncCustomSelectTrigger(el.txToAccount);
+          }
         });
 
         // Account Modal Events
@@ -15317,6 +15340,7 @@
           state.paymentMethod = PAY_METHODS.CASH;
           state.installments = 1;
           state.isCustomInstallment = false;
+          if (el.txAccount) el.txAccount.value = '';
           updatePaymentUI();
         });
 
@@ -15325,12 +15349,14 @@
           state.paymentMethod = PAY_METHODS.BANK;
           state.installments = 1;
           state.isCustomInstallment = false;
+          if (el.txAccount) el.txAccount.value = '';
           updatePaymentUI();
         });
 
         el.payCardBtn.addEventListener('click', () => {
           if (state.paymentMethod === PAY_METHODS.CARD) return;
           state.paymentMethod = PAY_METHODS.CARD;
+          if (el.txAccount) el.txAccount.value = '';
           updatePaymentUI();
         });
 
@@ -15478,6 +15504,10 @@
             const account = state.paymentMethod === PAY_METHODS.CASH
               ? getDefaultCashAccountName(isUpdating ? state.editingCashAccount : '')
               : el.txAccount.value.trim();
+            if (state.paymentMethod === PAY_METHODS.BANK && !account) {
+              showInlineError(el.txErrorBox, '請選擇銀行帳戶');
+              return;
+            }
             if (!isUpdating && state.paymentMethod === PAY_METHODS.CARD) {
               if (state.isCustomInstallment) {
                 const customN = Math.floor(Number(el.customInstInput.value));
