@@ -2907,8 +2907,13 @@
       gap: 10px;
     }
 
-    .installment-row-label {
+    .installment-row .installment-row-label {
+      display: inline-flex;
+      align-items: center;
       margin: 0;
+      margin-bottom: 0;
+      padding: 0;
+      line-height: 1;
       flex-shrink: 0;
       white-space: nowrap;
     }
@@ -4346,46 +4351,7 @@
         <button id="pending-sync-retry-btn" type="button">立即重送</button>
       </div>
 
-      <!-- 1. Daily Income/Expense Hero Card (Dynamic 12-Month Theme + Date Switcher) -->
-      <section id="summary-card" class="summary-card" aria-label="當日收支總覽">
-        <div class="day-header">
-          <div class="day-controls">
-            <div class="day-nav" aria-label="當日日期選擇">
-              <button id="prev-day-btn" class="day-nav-btn" type="button" aria-label="前一天">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m15 18-6-6 6-6"/>
-                </svg>
-              </button>
-              <input id="day-picker" class="day-date-input tabular" type="date" aria-label="月曆選擇檢視日期">
-              <button id="next-day-btn" class="day-nav-btn" type="button" aria-label="後一天">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m9 18 6-6-6-6"/>
-                </svg>
-              </button>
-            </div>
-            <button id="back-to-today-btn" class="today-pill-btn" type="button">今天</button>
-          </div>
-        </div>
-
-        <div class="summary-grid">
-          <div class="summary-stat">
-            <div class="summary-stat-label">
-              <span class="stat-dot income"></span>
-              <span>當日收入</span>
-            </div>
-            <div id="hero-income" class="summary-stat-value tabular">$0</div>
-          </div>
-          <div class="summary-stat">
-            <div class="summary-stat-label">
-              <span class="stat-dot expense"></span>
-              <span>當日支出</span>
-            </div>
-            <div id="hero-expense" class="summary-stat-value tabular">$0</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. Quick Add / Edit Record Form Card -->
+      <!-- Quick Add / Edit Record Form Card -->
       <section id="tx-form-card" class="card" aria-label="新增或編輯記帳紀錄">
         <div id="edit-mode-bar" class="edit-mode-bar hidden">
           <span id="edit-mode-text">✏️ 正在編輯既有紀錄</span>
@@ -9273,7 +9239,7 @@
         if (el.monthPicker) el.monthPicker.value = state.currentMonth;
         if (el.heroMonthHeading) el.heroMonthHeading.textContent = '總收支結餘';
         updateDrawerMonthBarsUI();
-        el.dayPicker.value = state.heroDate;
+        if (el.dayPicker) el.dayPicker.value = state.heroDate;
         el.dailyDatePicker.value = state.bottomDate;
         el.dailyExpenseTitle.textContent = `${formatDayShort(state.bottomDate)} 收支`;
         applyMonthlyHeroTheme(state.currentMonth);
@@ -10093,11 +10059,11 @@
           }
         }
         if (state.hideBalance) {
-          el.heroIncome.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
-          el.heroExpense.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
+          if (el.heroIncome) el.heroIncome.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
+          if (el.heroExpense) el.heroExpense.innerHTML = buildPrivacyDiamondsHtml(3, 'stat');
         } else {
-          el.heroIncome.textContent = formatMoney(dayIncome);
-          el.heroExpense.textContent = formatMoney(dayExpense);
+          if (el.heroIncome) el.heroIncome.textContent = formatMoney(dayIncome);
+          if (el.heroExpense) el.heroExpense.textContent = formatMoney(dayExpense);
         }
         if (el.heroCount) el.heroCount.textContent = `當月 ${monthNonTransferCount} 筆`;
       }
@@ -14542,10 +14508,10 @@
         if (el.nextMonthBtn) el.nextMonthBtn.addEventListener('click', () => selectViewingMonth(shiftMonth(state.currentMonth, 1)));
         if (el.monthPicker) el.monthPicker.addEventListener('change', () => { if (el.monthPicker.value) selectViewingMonth(el.monthPicker.value); });
 
-        el.prevDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, -1)));
-        el.nextDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, 1)));
-        el.dayPicker.addEventListener('change', () => { if (el.dayPicker.value) selectHeroDate(el.dayPicker.value); });
-        el.backToTodayBtn.addEventListener('click', () => selectHeroDate(getTodayDate()));
+        if (el.prevDayBtn) el.prevDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, -1)));
+        if (el.nextDayBtn) el.nextDayBtn.addEventListener('click', () => selectHeroDate(shiftDate(state.heroDate, 1)));
+        if (el.dayPicker) el.dayPicker.addEventListener('change', () => { if (el.dayPicker.value) selectHeroDate(el.dayPicker.value); });
+        if (el.backToTodayBtn) el.backToTodayBtn.addEventListener('click', () => selectHeroDate(getTodayDate()));
 
         // Bottom Daily Expenses Card Date Controls (independent bottomDate)
         el.dailyPrevBtn.addEventListener('click', () => selectBottomDate(shiftDate(state.bottomDate, -1)));
@@ -14563,9 +14529,11 @@
           updateInstallmentPreview();
         });
 
-        el.dayPicker.addEventListener('click', () => {
-          openNativeDatePicker(el.dayPicker);
-        });
+        if (el.dayPicker) {
+          el.dayPicker.addEventListener('click', () => {
+            openNativeDatePicker(el.dayPicker);
+          });
+        }
 
         el.ruleNextDate.addEventListener('click', () => {
           openNativeDatePicker(el.ruleNextDate);
