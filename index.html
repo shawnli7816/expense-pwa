@@ -479,9 +479,9 @@
       width: auto;
       padding: 6px 12px;
       border-radius: 999px;
-      background: #f3f4f6;
-      color: #4b5563;
-      border: 1px solid #e5e7eb;
+      background: #F1F5F4;
+      color: #475569;
+      border: 1px solid #D9E2E0;
       font-size: 12.5px;
       font-weight: 700;
       line-height: 1.2;
@@ -499,9 +499,9 @@
     }
 
     .sort-toggle-btn.active {
-      background: var(--brand);
-      border-color: var(--brand);
-      color: #fff;
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.35);
+      color: #124E45;
     }
 
     .drawer-month-bar {
@@ -666,9 +666,9 @@
     .drawer-total-pill {
       font-size: 12.5px;
       font-weight: 800;
-      color: var(--brand-dark);
-      background: #f0fdfa;
-      border: 1px solid #99f6e4;
+      color: #124E45;
+      background: #E4F1EE;
+      border: 1px solid rgba(18, 78, 69, 0.18);
       padding: 2px 9px;
       border-radius: 999px;
     }
@@ -727,29 +727,30 @@
     .mini-edit-pill {
       padding: 3px 9px;
       border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      color: var(--brand-dark);
+      background: #ffffff;
+      border: 1px solid rgba(18, 78, 69, 0.22);
+      color: #124E45;
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .mini-edit-pill:active {
-      background: var(--brand-soft);
-      border-color: var(--brand);
+      background: #E4F1EE;
+      border-color: #124E45;
     }
 
     .rec-add-pill {
-      background: var(--brand-soft);
-      border-color: rgba(15, 118, 110, 0.35);
-      color: var(--brand-dark);
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.28);
+      color: #124E45;
       flex-shrink: 0;
     }
 
     .rec-add-pill:active {
-      background: rgba(15, 118, 110, 0.18);
-      border-color: var(--brand);
+      background: #D5E8E3;
+      border-color: #124E45;
     }
 
     .rec-add-context-hint {
@@ -759,9 +760,9 @@
       padding: 8px 11px;
       margin-bottom: 12px;
       border-radius: 10px;
-      background: var(--brand-soft);
-      border: 1px solid rgba(15, 118, 110, 0.22);
-      color: var(--brand-dark);
+      background: #E4F1EE;
+      border: 1px solid rgba(18, 78, 69, 0.2);
+      color: #124E45;
       font-size: 12px;
       font-weight: 700;
       line-height: 1.4;
@@ -770,12 +771,20 @@
     .mini-del-pill {
       padding: 3px 8px;
       border-radius: 8px;
-      background: #fff1f2;
-      border: 1px solid #fecdd3;
-      color: var(--danger);
+      background: #ffffff;
+      border: 1px solid #E2E8F0;
+      color: #64748B;
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mini-del-pill:hover,
+    .mini-del-pill:active {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+      color: var(--danger);
     }
 
     /* Credit Bank Group Card */
@@ -877,7 +886,7 @@
     .credit-bar-bg {
       height: 7px;
       border-radius: 999px;
-      background: #e2e8f0;
+      background: #E6ECEA;
       overflow: hidden;
       margin-bottom: 0;
     }
@@ -885,7 +894,7 @@
     .credit-bar-fill {
       height: 100%;
       border-radius: 999px;
-      background: var(--indigo);
+      background: #124E45;
       transition: width 0.3s ease;
     }
 
@@ -942,9 +951,9 @@
       gap: 4px;
       padding: 3px 7px;
       border-radius: 7px;
-      background: #f0f9ff;
-      border: 1px solid #bae6fd;
-      color: #0369a1;
+      background: #F4F7F6;
+      border: 1px solid #DCE5E2;
+      color: #334155;
       font-size: 11px;
       font-weight: 700;
       line-height: 1.35;
@@ -1023,9 +1032,9 @@
     }
 
     .rec-pay-status-badge.is-unpaid {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #475569;
+      background: #F1F5F4;
+      border-color: #DCE5E2;
+      color: #64748B;
     }
 
     .rec-collapse-box {
@@ -1168,9 +1177,9 @@
     }
 
     .rec-acct-type-btn.active {
-      background: var(--brand-soft);
-      border-color: var(--brand);
-      color: var(--brand-dark);
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.45);
+      color: #124E45;
     }
 
     .rec-account-select-lg {
@@ -1583,15 +1592,15 @@
       border-radius: 999px;
       font-size: 10.5px;
       font-weight: 700;
-      background: #f1f5f9;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
+      background: #F1F5F4;
+      color: #64748B;
+      border: 1px solid #E2E8F0;
     }
 
     .rec-status-pill.done {
-      background: #ecfdf5;
-      color: #047857;
-      border-color: #a7f3d0;
+      background: #E4F1EE;
+      color: #124E45;
+      border-color: rgba(18, 78, 69, 0.22);
     }
 
     .rec-defer-pill {
@@ -1648,9 +1657,9 @@
     }
 
     .sort-toggle-btn.active {
-      background: var(--brand-soft);
-      border-color: var(--brand);
-      color: var(--brand);
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.35);
+      color: #124E45;
     }
 
     .quick-acct-btn {
@@ -1793,9 +1802,9 @@
       gap: 4px;
       padding: 4px 10px;
       border-radius: 999px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #475569;
+      border: 1px solid #DCE5E2;
+      background: #F8FAF9;
+      color: #64748B;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
@@ -1803,20 +1812,21 @@
     }
 
     .rec-defer-btn:hover:not(:disabled) {
-      background: #f1f5f9;
-      border-color: #94a3b8;
-      color: #0f172a;
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.28);
+      color: #124E45;
     }
 
     .rec-defer-btn.restore {
-      border-color: #fcd34d;
-      background: #fffbeb;
-      color: #92400e;
+      border-color: #CBD5E1;
+      background: #F1F5F4;
+      color: #475569;
     }
 
     .rec-defer-btn.restore:hover:not(:disabled) {
-      background: #fef3c7;
-      border-color: #f59e0b;
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.28);
+      color: #124E45;
     }
 
     .rec-defer-btn:disabled {
@@ -1865,8 +1875,9 @@
     .rule-freq-badge {
       padding: 2px 8px;
       border-radius: 999px;
-      background: #e0f2fe;
-      color: #0369a1;
+      background: #E4F1EE;
+      border: 1px solid rgba(18, 78, 69, 0.16);
+      color: #124E45;
       font-size: 11px;
       font-weight: 700;
     }
@@ -1911,7 +1922,7 @@
       flex-shrink: 0;
     }
 
-    .switch-btn.on { background: var(--brand); }
+    .switch-btn.on { background: #124E45; }
 
     .switch-knob {
       position: absolute;
@@ -2726,10 +2737,16 @@
       border-radius: 999px;
       font-size: 12.5px;
       font-weight: 700;
-      color: var(--brand);
-      background: #f0fdfa;
-      border: 1px solid #99f6e4;
+      color: #124E45;
+      background: #F4F9F7;
+      border: 1px solid rgba(18, 78, 69, 0.22);
       white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .text-action-btn:active {
+      background: #E4F1EE;
+      border-color: #124E45;
     }
 
     .rec-range-pill {
@@ -2737,23 +2754,22 @@
       border-radius: 999px;
       font-size: 12.5px;
       font-weight: 700;
-      color: var(--text-secondary);
-      background: var(--surface);
-      border: 1.5px solid var(--border-strong);
+      color: #64748B;
+      background: #F1F5F4;
+      border: 1px solid transparent;
       white-space: nowrap;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
     }
 
     .rec-range-pill:active {
-      background: #f1f5f9;
+      background: #E4F1EE;
     }
 
     .rec-range-pill.active {
-      color: var(--brand);
-      background: #f0fdfa;
-      border-color: var(--brand);
-      box-shadow: 0 1px 4px rgba(15, 118, 110, 0.16);
+      color: #124E45;
+      background: #E4F1EE;
+      border-color: rgba(18, 78, 69, 0.25);
     }
 
     .account-type-tag {
@@ -2761,13 +2777,14 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
-      background: #e0f2fe;
-      color: #0369a1;
+      background: #F1F5F4;
+      color: #475569;
+      border: 1px solid #E2E8F0;
       white-space: nowrap;
     }
 
-    .account-type-tag.cash { background: #ecfdf5; color: #047857; }
-    .account-type-tag.card { background: var(--indigo-bg); color: var(--indigo); }
+    .account-type-tag.cash { background: #E4F1EE; color: #124E45; border-color: rgba(18, 78, 69, 0.18); }
+    .account-type-tag.card { background: #F1F5F4; color: #475569; border-color: #E2E8F0; }
 
     /* Edit Mode Bar */
     .edit-mode-bar {
@@ -4067,7 +4084,7 @@
               <span id="drawer-cash-total" class="drawer-total-pill tabular">$0</span>
             </div>
             <div class="drawer-sec-actions-row">
-              <button id="drawer-withdraw-btn" class="text-action-btn" type="button" style="background:var(--transfer-bg);border-color:#bfdbfe;color:var(--transfer);">🏧 提款至現金</button>
+              <button id="drawer-withdraw-btn" class="text-action-btn" type="button" style="background:#F1F5F4;border-color:#CBD5E1;color:#334155;">🏧 提款至現金</button>
               <button id="drawer-add-cash-btn" class="text-action-btn" type="button">＋新增現金</button>
             </div>
           </div>
@@ -4360,7 +4377,7 @@
           <div id="rec-list-container" class="drawer-list"></div>
 
           <div class="rec-batch-bar">
-            <button id="rec-mark-done-btn" class="primary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;">✓ 批次標記已對帳</button>
+            <button id="rec-mark-done-btn" class="primary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;background:#124E45;color:#ffffff;">✓ 批次標記已對帳</button>
             <button id="rec-mark-undo-btn" class="secondary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;">✕ 批次取消對帳</button>
           </div>
         </section>
