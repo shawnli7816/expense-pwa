@@ -2760,43 +2760,67 @@
     }
 
     .bottom-tab-center-btn {
-      width: 54px;
-      height: 54px;
-      margin: -12px auto 0;
-      transform: translateY(-8px);
-      border-radius: 999px;
-      background: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
-      border: 3px solid #1E293B;
-      color: #FFFFFF;
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 1px;
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14);
-      transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.14s ease;
+      gap: 2px;
+      padding: 4px 2px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      color: #E0F2FE;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+
+    .bottom-tab-center-btn::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      width: 28px;
+      height: 2.5px;
+      border-radius: 0 0 999px 999px;
+      background: #38BDF8;
+      opacity: 0;
+      transform: translateX(-50%) scaleX(0);
+      transition: transform 0.18s ease, opacity 0.18s ease;
     }
 
     .bottom-tab-center-btn.active {
-      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.5), 0 0 0 2px rgba(56, 189, 248, 0.36);
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #FFFFFF;
+    }
+
+    .bottom-tab-center-btn.active::before {
+      opacity: 1;
+      transform: translateX(-50%) scaleX(1);
     }
 
     .bottom-tab-center-btn:active {
-      transform: translateY(-8px) scale(0.93);
-      filter: brightness(0.96);
+      background: rgba(56, 189, 248, 0.3);
+      color: #FFFFFF;
+      transform: scale(0.96);
     }
 
     .bottom-tab-center-btn svg {
+      width: 20px;
+      height: 20px;
       display: block;
       flex-shrink: 0;
     }
 
     .bottom-tab-center-label {
-      font-size: 10px;
-      font-weight: 800;
-      line-height: 1.05;
-      letter-spacing: 0.02em;
-      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: inherit;
     }
 
     /* Generic Card */
