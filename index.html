@@ -120,7 +120,7 @@
     .app-shell {
       max-width: 520px;
       margin: 0 auto;
-      padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     }
 
     /* Sticky Top Header */
@@ -2695,7 +2695,7 @@
       max-width: 520px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       align-items: center;
       padding: 0 6px;
     }
@@ -2710,7 +2710,7 @@
       padding: 4px 2px;
       border-radius: 10px;
       color: #94A3B8;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       line-height: 1.2;
       white-space: nowrap;
@@ -2754,9 +2754,49 @@
     }
 
     .bottom-tab-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       letter-spacing: -0.01em;
+    }
+
+    .bottom-tab-center-btn {
+      width: 54px;
+      height: 54px;
+      margin: -12px auto 0;
+      transform: translateY(-8px);
+      border-radius: 999px;
+      background: linear-gradient(135deg, #38BDF8 0%, #2563EB 100%);
+      border: 3px solid #1E293B;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.14s ease;
+    }
+
+    .bottom-tab-center-btn.active {
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.5), 0 0 0 2px rgba(56, 189, 248, 0.36);
+    }
+
+    .bottom-tab-center-btn:active {
+      transform: translateY(-8px) scale(0.93);
+      filter: brightness(0.96);
+    }
+
+    .bottom-tab-center-btn svg {
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .bottom-tab-center-label {
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      color: #FFFFFF;
     }
 
     /* Generic Card */
@@ -4601,8 +4641,8 @@
           <div id="rec-list-container" class="drawer-list"></div>
 
           <div class="rec-batch-bar">
-            <button id="rec-mark-done-btn" class="primary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;background:#1E293B;color:#ffffff;">✓ 批次標記已對帳</button>
             <button id="rec-mark-undo-btn" class="secondary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;">✕ 批次取消對帳</button>
+            <button id="rec-mark-done-btn" class="primary-btn" type="button" style="height:42px;border-radius:11px;font-size:13px;background:#1E293B;color:#ffffff;">✓ 批次標記已對帳</button>
           </div>
         </section>
       </div>
@@ -4838,7 +4878,7 @@
       <footer id="last-sync-footer" class="last-sync-footer tabular" aria-live="polite">最後同步至 Sheet：尚未同步</footer>
     </main>
 
-    <!-- Fixed Bottom Tab Bar (LINE-style 4-Tab Navigation) -->
+    <!-- Fixed Bottom Tab Bar (5-Tab Navigation with Center Home 記帳 CTA) -->
     <nav id="bottom-tab-bar" class="bottom-tab-bar" aria-label="主要功能導覽">
       <div class="bottom-tab-bar-inner">
         <button class="bottom-tab-btn" type="button" data-open-drawer-tab="accounts">
@@ -4848,6 +4888,12 @@
         <button class="bottom-tab-btn" type="button" data-open-drawer-tab="reports">
           <span class="bottom-tab-ico" aria-hidden="true">📊</span>
           <span class="bottom-tab-label">每月報表</span>
+        </button>
+        <button id="bottom-home-btn" class="bottom-tab-center-btn active" type="button" aria-label="回到主頁記帳" aria-current="page">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span class="bottom-tab-center-label">記帳</span>
         </button>
         <button class="bottom-tab-btn" type="button" data-open-drawer-tab="rules">
           <span class="bottom-tab-ico" aria-hidden="true">🔁</span>
@@ -5694,6 +5740,7 @@
         recMarkDoneBtn: document.getElementById('rec-mark-done-btn'),
         recMarkUndoBtn: document.getElementById('rec-mark-undo-btn'),
         shortcutBtns: document.querySelectorAll('[data-open-drawer-tab]'),
+        bottomHomeBtn: document.getElementById('bottom-home-btn'),
 
         appShell: document.getElementById('app-shell'),
         prevMonthBtn: document.getElementById('prev-month-btn'),
@@ -6949,13 +6996,19 @@
       }
 
       function syncBottomTabBarActive() {
-        if (!el.shortcutBtns) return;
         const activeTab = state.drawerOpen ? state.activeDrawerTab : '';
-        el.shortcutBtns.forEach((btn) => {
-          const isActive = Boolean(activeTab) && btn.dataset.openDrawerTab === activeTab;
-          btn.classList.toggle('active', isActive);
-          btn.setAttribute('aria-current', isActive ? 'page' : 'false');
-        });
+        if (el.shortcutBtns) {
+          el.shortcutBtns.forEach((btn) => {
+            const isActive = Boolean(activeTab) && btn.dataset.openDrawerTab === activeTab;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+          });
+        }
+        if (el.bottomHomeBtn) {
+          const isHome = !state.drawerOpen;
+          el.bottomHomeBtn.classList.toggle('active', isHome);
+          el.bottomHomeBtn.setAttribute('aria-current', isHome ? 'page' : 'false');
+        }
       }
 
       function setDrawerTab(rawTabName) {
@@ -14011,6 +14064,19 @@
         el.shortcutBtns.forEach((btn) => {
           btn.addEventListener('click', () => openDrawer(btn.dataset.openDrawerTab));
         });
+
+        if (el.bottomHomeBtn) {
+          el.bottomHomeBtn.addEventListener('click', () => {
+            if (state.drawerOpen) {
+              closeDrawer();
+            }
+            try {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch {
+              window.scrollTo(0, 0);
+            }
+          });
+        }
 
         if (el.dailyExpenseSubtotal) {
           el.dailyExpenseSubtotal.addEventListener('click', () => openDrawer('records'));
