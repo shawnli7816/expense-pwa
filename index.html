@@ -2868,12 +2868,22 @@
       transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .pay-btn.active-cash,
-    .pay-btn.active-bank,
-    .pay-btn.active-card {
+    .pay-btn.active-cash {
       background: #E4F1EE;
-      border-color: #124E45;
+      border: 1.5px solid rgba(18, 78, 69, 0.35);
       color: #124E45;
+    }
+
+    .pay-btn.active-card {
+      background: #EBF2F7;
+      border: 1.5px solid rgba(51, 92, 129, 0.32);
+      color: #2B4C65;
+    }
+
+    .pay-btn.active-bank {
+      background: #F4EFEA;
+      border: 1.5px solid rgba(138, 106, 78, 0.32);
+      color: #6B5039;
     }
 
     .account-row { display: flex; align-items: center; gap: 8px; }
