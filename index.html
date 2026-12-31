@@ -296,12 +296,43 @@
 
     .drawer-tabs {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 3px;
-      padding: 8px 8px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 10px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
+    }
+
+    .reports-subtabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .reports-subtab-btn {
+      height: 36px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .reports-subtab-btn.active {
+      background: var(--brand);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.22);
     }
 
     .drawer-tab-btn {
@@ -2499,7 +2530,7 @@
       max-width: 520px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: center;
       padding: 0 6px;
     }
@@ -3981,8 +4012,7 @@
 
     <div class="drawer-tabs" role="tablist" aria-label="抽屜分頁">
       <button class="drawer-tab-btn active" type="button" role="tab" data-drawer-tab="accounts" aria-selected="true">帳戶總覽</button>
-      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="chart" aria-selected="false">每月分類</button>
-      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="records" aria-selected="false">收支明細</button>
+      <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="reports" aria-selected="false">每月報表</button>
       <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="rules" aria-selected="false">週期支付</button>
       <button class="drawer-tab-btn" type="button" role="tab" data-drawer-tab="reconcile" aria-selected="false">對帳</button>
     </div>
@@ -4062,82 +4092,88 @@
         </section>
       </div>
 
-      <!-- Tab 2: Monthly Expense Pie Chart -->
-      <div id="drawer-panel-chart" class="drawer-panel hidden" data-drawer-panel="chart">
-        <section class="drawer-section" aria-label="每月分類圓餅圖">
-          <div class="drawer-month-bar" aria-label="支出分類月份切換">
-            <div class="drawer-month-center">
-              <button id="drawer-chart-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
-              <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
-                <span id="drawer-chart-month-label" class="drawer-month-label tabular">2026年12月</span>
-                <span class="drawer-month-caret" aria-hidden="true">▾</span>
-                <input id="drawer-chart-month-picker" class="month-picker-input" type="month" aria-label="選擇支出分類月份">
-              </label>
-              <button id="drawer-chart-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
-            </div>
-            <div class="drawer-month-today-wrap">
-              <button id="drawer-chart-today-btn" class="mini-edit-pill" type="button">回當月</button>
-            </div>
-          </div>
-          <div class="drawer-sec-header">
-            <h3 id="drawer-chart-title" class="drawer-sec-title">🍩 每月分類</h3>
-            <span id="chart-subtitle" class="helper-text" style="margin:0;">點擊區塊查看佔比</span>
-          </div>
-          <div id="chart-container"></div>
-        </section>
-      </div>
+      <!-- Tab 2: Monthly Reports (Segmented: 分類 / 明細) -->
+      <div id="drawer-panel-reports" class="drawer-panel hidden" data-drawer-panel="reports">
+        <div class="reports-subtabs" role="tablist" aria-label="每月報表子分頁">
+          <button id="reports-subtab-chart" class="reports-subtab-btn active" type="button" role="tab" data-reports-subtab="chart" aria-selected="true">🍩 分類</button>
+          <button id="reports-subtab-records" class="reports-subtab-btn" type="button" role="tab" data-reports-subtab="records" aria-selected="false">📋 明細</button>
+        </div>
 
-      <!-- Tab 3: Monthly Full Records List -->
-      <div id="drawer-panel-records" class="drawer-panel hidden" data-drawer-panel="records">
-        <section class="drawer-section" aria-label="當月收支與轉帳明細">
-          <div class="drawer-month-bar" aria-label="收支明細月份切換">
-            <div class="drawer-month-center">
-              <button id="drawer-records-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
-              <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
-                <span id="drawer-records-month-label" class="drawer-month-label tabular">2026年12月</span>
-                <span class="drawer-month-caret" aria-hidden="true">▾</span>
-                <input id="drawer-records-month-picker" class="month-picker-input" type="month" aria-label="選擇收支明細月份">
-              </label>
-              <button id="drawer-records-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
-            </div>
-            <div class="drawer-month-today-wrap">
-              <button id="drawer-records-today-btn" class="mini-edit-pill" type="button">回當月</button>
-            </div>
-          </div>
-
-          <div id="drawer-monthly-summary-card" class="drawer-monthly-summary-card" data-month-theme="12" aria-label="當月收支彙總（不含轉帳）">
-            <div class="monthly-strip-top">
-              <span id="summary-month-title">2026年12月 彙總（不含轉帳）</span>
-              <span id="summary-count" class="tabular">收支 0 筆</span>
-            </div>
-            <div class="monthly-strip-values tabular">
-              <div class="mini-stat full-row">
-                <div class="mini-stat-label">當月結餘</div>
-                <div id="summary-balance" class="mini-stat-value" style="color:#ffffff;">$0</div>
+        <div id="reports-pane-chart">
+          <section class="drawer-section" aria-label="分類圓餅圖">
+            <div class="drawer-month-bar" aria-label="支出分類月份切換">
+              <div class="drawer-month-center">
+                <button id="drawer-chart-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
+                <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
+                  <span id="drawer-chart-month-label" class="drawer-month-label tabular">2026年12月</span>
+                  <span class="drawer-month-caret" aria-hidden="true">▾</span>
+                  <input id="drawer-chart-month-picker" class="month-picker-input" type="month" aria-label="選擇支出分類月份">
+                </label>
+                <button id="drawer-chart-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
               </div>
-              <div class="mini-stat">
-                <div class="mini-stat-label">當月收入</div>
-                <div id="summary-income" class="mini-stat-value" style="color:#6ee7b7;">$0</div>
-              </div>
-              <div class="mini-stat">
-                <div class="mini-stat-label">當月支出</div>
-                <div id="summary-expense" class="mini-stat-value" style="color:#fda4af;">$0</div>
+              <div class="drawer-month-today-wrap">
+                <button id="drawer-chart-today-btn" class="mini-edit-pill" type="button">回當月</button>
               </div>
             </div>
-          </div>
+            <div class="drawer-sec-header">
+              <h3 id="drawer-chart-title" class="drawer-sec-title">🍩 分類</h3>
+              <span id="chart-subtitle" class="helper-text" style="margin:0;">點擊區塊查看佔比</span>
+            </div>
+            <div id="chart-container"></div>
+          </section>
+        </div>
 
-          <div class="drawer-sec-header" style="flex-wrap:wrap;gap:6px;">
-            <h3 id="drawer-records-title" class="drawer-sec-title">📋 收支與轉帳明細</h3>
-            <button id="drawer-records-sort-btn" class="sort-toggle-btn" type="button" title="切換日期排序方向">↓ 新→舊</button>
-          </div>
-          <div class="filter-pills" role="tablist" aria-label="明細篩選" style="margin-bottom:10px;">
-            <button class="filter-pill active" type="button" data-filter="all">全部</button>
-            <button class="filter-pill" type="button" data-filter="expense">支出</button>
-            <button class="filter-pill" type="button" data-filter="income">收入</button>
-            <button class="filter-pill" type="button" data-filter="transfer">轉帳</button>
-          </div>
-          <div id="tx-list-container"></div>
-        </section>
+        <div id="reports-pane-records" class="hidden">
+          <section class="drawer-section" aria-label="當月收支與轉帳明細">
+            <div class="drawer-month-bar" aria-label="收支明細月份切換">
+              <div class="drawer-month-center">
+                <button id="drawer-records-prev-btn" class="drawer-month-nav-btn" type="button" aria-label="上一個月">‹</button>
+                <label class="drawer-month-picker-wrap" title="點擊選擇指定月份">
+                  <span id="drawer-records-month-label" class="drawer-month-label tabular">2026年12月</span>
+                  <span class="drawer-month-caret" aria-hidden="true">▾</span>
+                  <input id="drawer-records-month-picker" class="month-picker-input" type="month" aria-label="選擇收支明細月份">
+                </label>
+                <button id="drawer-records-next-btn" class="drawer-month-nav-btn" type="button" aria-label="下一個月">›</button>
+              </div>
+              <div class="drawer-month-today-wrap">
+                <button id="drawer-records-today-btn" class="mini-edit-pill" type="button">回當月</button>
+              </div>
+            </div>
+
+            <div id="drawer-monthly-summary-card" class="drawer-monthly-summary-card" data-month-theme="12" aria-label="當月收支彙總（不含轉帳）">
+              <div class="monthly-strip-top">
+                <span id="summary-month-title">2026年12月 彙總（不含轉帳）</span>
+                <span id="summary-count" class="tabular">收支 0 筆</span>
+              </div>
+              <div class="monthly-strip-values tabular">
+                <div class="mini-stat full-row">
+                  <div class="mini-stat-label">當月結餘</div>
+                  <div id="summary-balance" class="mini-stat-value" style="color:#ffffff;">$0</div>
+                </div>
+                <div class="mini-stat">
+                  <div class="mini-stat-label">當月收入</div>
+                  <div id="summary-income" class="mini-stat-value" style="color:#6ee7b7;">$0</div>
+                </div>
+                <div class="mini-stat">
+                  <div class="mini-stat-label">當月支出</div>
+                  <div id="summary-expense" class="mini-stat-value" style="color:#fda4af;">$0</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="drawer-sec-header" style="flex-wrap:wrap;gap:6px;">
+              <h3 id="drawer-records-title" class="drawer-sec-title">📋 明細</h3>
+              <button id="drawer-records-sort-btn" class="sort-toggle-btn" type="button" title="切換日期排序方向">↓ 新→舊</button>
+            </div>
+            <div class="filter-pills" role="tablist" aria-label="明細篩選" style="margin-bottom:10px;">
+              <button class="filter-pill active" type="button" data-filter="all">全部</button>
+              <button class="filter-pill" type="button" data-filter="expense">支出</button>
+              <button class="filter-pill" type="button" data-filter="income">收入</button>
+              <button class="filter-pill" type="button" data-filter="transfer">轉帳</button>
+            </div>
+            <div id="tx-list-container"></div>
+          </section>
+        </div>
       </div>
 
       <!-- Tab 4: Recurring Rules -->
@@ -4539,20 +4575,16 @@
       <footer id="last-sync-footer" class="last-sync-footer tabular" aria-live="polite">最後同步至 Sheet：尚未同步</footer>
     </main>
 
-    <!-- Fixed Bottom Tab Bar (LINE-style 5-Tab Navigation) -->
+    <!-- Fixed Bottom Tab Bar (LINE-style 4-Tab Navigation) -->
     <nav id="bottom-tab-bar" class="bottom-tab-bar" aria-label="主要功能導覽">
       <div class="bottom-tab-bar-inner">
         <button class="bottom-tab-btn" type="button" data-open-drawer-tab="accounts">
           <span class="bottom-tab-ico" aria-hidden="true">🏦</span>
           <span class="bottom-tab-label">帳戶總覽</span>
         </button>
-        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="chart">
-          <span class="bottom-tab-ico" aria-hidden="true">🍩</span>
-          <span class="bottom-tab-label">每月分類</span>
-        </button>
-        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="records">
-          <span class="bottom-tab-ico" aria-hidden="true">📋</span>
-          <span class="bottom-tab-label">收支明細</span>
+        <button class="bottom-tab-btn" type="button" data-open-drawer-tab="reports">
+          <span class="bottom-tab-ico" aria-hidden="true">📊</span>
+          <span class="bottom-tab-label">每月報表</span>
         </button>
         <button class="bottom-tab-btn" type="button" data-open-drawer-tab="rules">
           <span class="bottom-tab-ico" aria-hidden="true">🔁</span>
@@ -5209,8 +5241,9 @@
         recurringRules: [],
         installmentGroups: {},
         drawerOpen: false,
-        activeDrawerTab: 'accounts', // 'accounts' | 'chart' | 'records' | 'rules' | 'reconcile'
-        drawerTabScrollMap: {}, // { [tabName]: scrollTop }
+        activeDrawerTab: 'accounts', // 'accounts' | 'reports' | 'rules' | 'reconcile'
+        activeReportsSubtab: 'chart', // 'chart' (分類) | 'records' (明細)
+        drawerTabScrollMap: {}, // { [tabOrSubtabKey]: scrollTop }
         drawerScrollRestoreSeq: 0,
         restoringDrawerScroll: false,
         drawerChartMonth: '',
@@ -5307,6 +5340,9 @@
         drawerCloseBtn: document.getElementById('drawer-close-btn'),
         drawerTabBtns: document.querySelectorAll('[data-drawer-tab]'),
         drawerPanels: document.querySelectorAll('[data-drawer-panel]'),
+        reportsSubtabBtns: document.querySelectorAll('[data-reports-subtab]'),
+        reportsPaneChart: document.getElementById('reports-pane-chart'),
+        reportsPaneRecords: document.getElementById('reports-pane-records'),
         drawerBody: document.querySelector('.drawer-body'),
         drawerToggleBankBtn: document.getElementById('drawer-toggle-bank-btn'),
         drawerBankChevron: document.getElementById('drawer-bank-chevron'),
@@ -6124,7 +6160,7 @@
         }
       }
 
-      const DRAWER_TAB_ORDER = ['accounts', 'chart', 'records', 'rules', 'reconcile'];
+      const DRAWER_TAB_ORDER = ['accounts', 'reports', 'rules', 'reconcile'];
 
       // =====================================================
       // Universal Compact Inline Custom Dropdown Engine
@@ -6556,56 +6592,19 @@
         }
       }
 
-      function setDrawerTab(tabName) {
-        const prevTab = state.activeDrawerTab;
-        if (state.drawerOpen && prevTab === tabName) return;
-        if (state.drawerOpen && prevTab && el.drawerBody) {
-          state.drawerTabScrollMap[prevTab] = el.drawerBody.scrollTop;
+      function getCurrentDrawerScrollKey() {
+        if (state.activeDrawerTab === 'reports') {
+          return `reports:${state.activeReportsSubtab || 'chart'}`;
         }
-        closeCustomSelectMenu();
-        ensureDrawerMonthDefaults();
-        state.activeDrawerTab = tabName;
-        let activeBtn = null;
-        el.drawerTabBtns.forEach((btn) => {
-          const active = btn.dataset.drawerTab === tabName;
-          btn.classList.toggle('active', active);
-          btn.setAttribute('aria-selected', String(active));
-          if (active) activeBtn = btn;
-        });
-        if (
-          activeBtn
-          && activeBtn.parentElement
-          && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth
-          && typeof activeBtn.scrollIntoView === 'function'
-        ) {
-          try {
-            activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-          } catch {
-            activeBtn.scrollIntoView(false);
-          }
-        }
-        el.drawerPanels.forEach((panel) => {
-          panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
-        });
+        return state.activeDrawerTab || 'accounts';
+      }
 
-        let loadPromise = null;
-        if (tabName === 'chart') {
-          loadPromise = ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
-        } else if (tabName === 'records') {
-          loadPromise = ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records');
-        } else if (tabName === 'reconcile') {
-          ensureReconcileInitialized();
-          loadPromise = loadReconcileRecords();
-        }
-
-        // 開啟 Drawer 期間切頁：等待新分頁 DOM 完整撐開後再於雙層 rAF + setTimeout(0) 還原記憶捲動位置
-        if (!state.drawerOpen) return;
-        const targetTop = Number(state.drawerTabScrollMap[tabName]) || 0;
+      function scheduleDrawerScrollRestore(expectedKey, targetTop, loadPromise = null) {
         const restoreSeq = ++state.drawerScrollRestoreSeq;
         state.restoringDrawerScroll = true;
 
         const applyRestore = () => {
-          if (restoreSeq !== state.drawerScrollRestoreSeq || state.activeDrawerTab !== tabName || !state.drawerOpen) {
+          if (restoreSeq !== state.drawerScrollRestoreSeq || getCurrentDrawerScrollKey() !== expectedKey || !state.drawerOpen) {
             return;
           }
           if (el.drawerBody) void el.drawerBody.offsetHeight;
@@ -6636,7 +6635,7 @@
 
         if (targetTop > 0 && loadPromise && typeof loadPromise.then === 'function') {
           loadPromise.then(() => {
-            if (restoreSeq !== state.drawerScrollRestoreSeq || state.activeDrawerTab !== tabName || !state.drawerOpen) {
+            if (restoreSeq !== state.drawerScrollRestoreSeq || getCurrentDrawerScrollKey() !== expectedKey || !state.drawerOpen) {
               return;
             }
             if (typeof requestAnimationFrame === 'function') {
@@ -6649,6 +6648,100 @@
             }
           }).catch(() => {});
         }
+      }
+
+      function setReportsSubtab(subtab, { skipScrollSave = false, skipScrollRestore = false } = {}) {
+        const nextSub = subtab === 'records' ? 'records' : 'chart';
+        const prevSub = state.activeReportsSubtab || 'chart';
+        if (!skipScrollSave && state.drawerOpen && state.activeDrawerTab === 'reports' && prevSub !== nextSub && el.drawerBody) {
+          state.drawerTabScrollMap[`reports:${prevSub}`] = el.drawerBody.scrollTop;
+        }
+        closeCustomSelectMenu();
+        ensureDrawerMonthDefaults();
+        state.activeReportsSubtab = nextSub;
+
+        if (el.reportsSubtabBtns) {
+          el.reportsSubtabBtns.forEach((btn) => {
+            const active = btn.dataset.reportsSubtab === nextSub;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+        }
+        if (el.reportsPaneChart) el.reportsPaneChart.classList.toggle('hidden', nextSub !== 'chart');
+        if (el.reportsPaneRecords) el.reportsPaneRecords.classList.toggle('hidden', nextSub !== 'records');
+
+        const loadPromise = nextSub === 'records'
+          ? ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records')
+          : ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart');
+
+        if (!skipScrollRestore && state.drawerOpen && state.activeDrawerTab === 'reports') {
+          const scrollKey = `reports:${nextSub}`;
+          const targetTop = Number(state.drawerTabScrollMap[scrollKey]) || 0;
+          scheduleDrawerScrollRestore(scrollKey, targetTop, loadPromise);
+        }
+        return loadPromise;
+      }
+
+      function setDrawerTab(rawTabName) {
+        // 向下相容舊 tab key：'chart' -> 每月報表(分類)，'records' -> 每月報表(明細)
+        let tabName = rawTabName;
+        let requestedSubtab = '';
+        if (rawTabName === 'chart' || rawTabName === 'records') {
+          tabName = 'reports';
+          requestedSubtab = rawTabName;
+        }
+
+        const prevScrollKey = getCurrentDrawerScrollKey();
+        const nextScrollKey = tabName === 'reports'
+          ? `reports:${requestedSubtab || state.activeReportsSubtab || 'chart'}`
+          : tabName;
+
+        if (state.drawerOpen && prevScrollKey === nextScrollKey) return;
+        if (state.drawerOpen && prevScrollKey && el.drawerBody) {
+          state.drawerTabScrollMap[prevScrollKey] = el.drawerBody.scrollTop;
+        }
+        closeCustomSelectMenu();
+        ensureDrawerMonthDefaults();
+        state.activeDrawerTab = tabName;
+        let activeBtn = null;
+        el.drawerTabBtns.forEach((btn) => {
+          const active = btn.dataset.drawerTab === tabName;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', String(active));
+          if (active) activeBtn = btn;
+        });
+        if (
+          activeBtn
+          && activeBtn.parentElement
+          && activeBtn.parentElement.scrollWidth > activeBtn.parentElement.clientWidth
+          && typeof activeBtn.scrollIntoView === 'function'
+        ) {
+          try {
+            activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+          } catch {
+            activeBtn.scrollIntoView(false);
+          }
+        }
+        el.drawerPanels.forEach((panel) => {
+          panel.classList.toggle('hidden', panel.dataset.drawerPanel !== tabName);
+        });
+
+        let loadPromise = null;
+        if (tabName === 'reports') {
+          loadPromise = setReportsSubtab(requestedSubtab || state.activeReportsSubtab || 'chart', {
+            skipScrollSave: true,
+            skipScrollRestore: true
+          });
+        } else if (tabName === 'reconcile') {
+          ensureReconcileInitialized();
+          loadPromise = loadReconcileRecords();
+        }
+
+        // 開啟 Drawer 期間切頁：等待新分頁 DOM 完整撐開後再於雙層 rAF + setTimeout(0) 還原記憶捲動位置
+        if (!state.drawerOpen) return;
+        const targetKey = getCurrentDrawerScrollKey();
+        const targetTop = Number(state.drawerTabScrollMap[targetKey]) || 0;
+        scheduleDrawerScrollRestore(targetKey, targetTop, loadPromise);
       }
 
       function triggerDrawerSwipeBoundaryBounce(direction) {
@@ -8522,10 +8615,12 @@
             } else {
               state.reconcileRecords = null;
             }
-            if (state.activeDrawerTab === 'chart' && state.drawerChartMonth && state.drawerChartMonth !== state.currentMonth) {
-              await ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart', { force: true });
-            } else if (state.activeDrawerTab === 'records' && state.drawerRecordsMonth && state.drawerRecordsMonth !== state.currentMonth) {
-              await ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records', { force: true });
+            if (state.activeDrawerTab === 'reports') {
+              if (state.activeReportsSubtab === 'records' && state.drawerRecordsMonth && state.drawerRecordsMonth !== state.currentMonth) {
+                await ensureDrawerMonthLoaded(state.drawerRecordsMonth, 'records', { force: true });
+              } else if (state.activeReportsSubtab === 'chart' && state.drawerChartMonth && state.drawerChartMonth !== state.currentMonth) {
+                await ensureDrawerMonthLoaded(state.drawerChartMonth, 'chart', { force: true });
+              }
             }
             const bottomYm = state.bottomDate ? state.bottomDate.slice(0, 7) : '';
             if (bottomYm && bottomYm !== state.currentMonth) {
@@ -12447,16 +12542,17 @@
           await fetchMonthRecords(state.currentMonth, { silent: true, forceRefresh: true });
 
           const activeTab = state.activeDrawerTab;
+          const activeReportsSub = state.activeReportsSubtab || 'chart';
           const targetRecYm = state.drawerRecordsMonth || state.currentMonth;
           const targetChartYm = state.drawerChartMonth || state.currentMonth;
 
-          if ((activeTab === 'records' || sourceTab === 'records') && targetRecYm !== state.currentMonth) {
+          if (((activeTab === 'reports' && activeReportsSub === 'records') || sourceTab === 'records') && targetRecYm !== state.currentMonth) {
             if (!state.drawerMonthCache[targetRecYm]) {
               await ensureDrawerMonthLoaded(targetRecYm, 'records', { force: true });
             } else {
               renderTransactionList();
             }
-          } else if (activeTab === 'chart' && targetChartYm !== state.currentMonth) {
+          } else if (activeTab === 'reports' && activeReportsSub === 'chart' && targetChartYm !== state.currentMonth) {
             if (!state.drawerMonthCache[targetChartYm]) {
               await ensureDrawerMonthLoaded(targetChartYm, 'chart', { force: true });
             } else {
@@ -12469,7 +12565,7 @@
           }
 
           if (el.drawerBody) {
-            state.drawerTabScrollMap[state.activeDrawerTab] = prevScrollTop;
+            state.drawerTabScrollMap[getCurrentDrawerScrollKey()] = prevScrollTop;
             requestAnimationFrame(() => {
               el.drawerBody.scrollTop = prevScrollTop;
             });
@@ -13559,10 +13655,15 @@
         el.drawerTabBtns.forEach((btn) => {
           btn.addEventListener('click', () => setDrawerTab(btn.dataset.drawerTab));
         });
+        if (el.reportsSubtabBtns) {
+          el.reportsSubtabBtns.forEach((btn) => {
+            btn.addEventListener('click', () => setReportsSubtab(btn.dataset.reportsSubtab));
+          });
+        }
         if (el.drawerBody) {
           el.drawerBody.addEventListener('scroll', () => {
             if (state.drawerOpen && !state.restoringDrawerScroll && state.activeDrawerTab) {
-              state.drawerTabScrollMap[state.activeDrawerTab] = el.drawerBody.scrollTop;
+              state.drawerTabScrollMap[getCurrentDrawerScrollKey()] = el.drawerBody.scrollTop;
             }
           }, { passive: true });
         }
