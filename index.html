@@ -394,6 +394,15 @@
       border: 1px solid rgba(15, 23, 42, 0.05);
     }
 
+    .drawer-section.is-collapsed {
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+
+    .drawer-section.is-collapsed .drawer-sec-header {
+      margin-bottom: 0;
+    }
+
     .drawer-sec-header {
       display: flex;
       align-items: center;
@@ -427,41 +436,48 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 6px 4px 2px;
-      border-radius: 9px;
+      padding: 3px 6px 3px 0;
+      border-radius: 8px;
       background: transparent;
       color: var(--text);
       font-size: 14.5px;
       font-weight: 800;
       text-align: left;
-      min-height: 34px;
+      min-height: 30px;
+      min-width: 0;
+      white-space: nowrap;
     }
 
     .drawer-collapse-btn:active { background: var(--surface-muted); }
 
     .drawer-collapse-chevron {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 7px;
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 800;
+      width: 16px;
+      height: 16px;
+      color: #64748B;
       flex-shrink: 0;
+      display: block;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s ease;
+    }
+
+    .drawer-collapse-btn[aria-expanded="true"] .drawer-collapse-chevron {
+      transform: rotate(90deg);
+      color: #475569;
     }
 
     .drawer-count-pill {
-      font-size: 11px;
-      font-weight: 800;
-      padding: 1px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0 6px;
       border-radius: 999px;
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
+      background: #F1F5F4;
+      border: 1px solid rgba(71, 85, 105, 0.12);
+      color: #475569;
     }
 
     .drawer-sort-footer {
@@ -664,13 +680,18 @@
     }
 
     .drawer-total-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
       font-size: 12.5px;
       font-weight: 800;
       color: #124E45;
       background: #E4F1EE;
       border: 1px solid rgba(18, 78, 69, 0.18);
-      padding: 2px 9px;
+      padding: 0 9px;
       border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .drawer-list {
@@ -2291,6 +2312,9 @@
     /* Drawer Total Balance Summary Card (Top of 帳戶總覽) */
     .drawer-total-balance-card {
       padding: 13px 14px;
+      background: #E4F1EE;
+      border: 1px solid rgba(18, 78, 69, 0.16);
+      box-shadow: 0 2px 8px rgba(18, 78, 69, 0.06);
     }
 
     .drawer-total-balance-row {
@@ -2304,7 +2328,7 @@
     .drawer-total-balance-label {
       font-size: 14px;
       font-weight: 800;
-      color: var(--text);
+      color: #124E45;
       white-space: nowrap;
       flex-shrink: 0;
       line-height: 1;
@@ -2361,6 +2385,22 @@
       background: #e2e8f0;
       border-color: var(--border-strong);
       color: var(--text);
+    }
+
+    .drawer-total-balance-card .drawer-privacy-btn {
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(18, 78, 69, 0.18);
+      color: #124E45;
+    }
+
+    .drawer-total-balance-card .drawer-privacy-btn:active {
+      background: rgba(255, 255, 255, 0.95);
+    }
+
+    .drawer-total-balance-card .drawer-privacy-btn[aria-pressed="true"] {
+      background: rgba(18, 78, 69, 0.12);
+      border-color: rgba(18, 78, 69, 0.28);
+      color: #124E45;
     }
 
     .pill-tag {
@@ -2735,15 +2775,22 @@
     }
 
     .text-action-btn {
-      padding: 5px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 30px;
+      padding: 0 11px;
       border-radius: 999px;
       font-size: 12.5px;
       font-weight: 700;
+      line-height: 1;
       color: #124E45;
       background: #F4F9F7;
       border: 1px solid rgba(18, 78, 69, 0.22);
       white-space: nowrap;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .text-action-btn:active {
@@ -4106,14 +4153,14 @@
           <div class="drawer-sec-header stack">
             <div class="drawer-sec-top-row">
               <button id="drawer-toggle-cash-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-cash-list">
-                <span id="drawer-cash-chevron" class="drawer-collapse-chevron" aria-hidden="true">▾</span>
+                <svg id="drawer-cash-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                 <span>💵 現金</span>
                 <span id="drawer-cash-count" class="drawer-count-pill tabular">0</span>
               </button>
               <span id="drawer-cash-total" class="drawer-total-pill tabular">$0</span>
             </div>
             <div class="drawer-sec-actions-row">
-              <button id="drawer-withdraw-btn" class="text-action-btn" type="button" style="background:#F1F5F4;border-color:#CBD5E1;color:#334155;">🏧 提款至現金</button>
+              <button id="drawer-withdraw-btn" class="text-action-btn" type="button">提款至現金</button>
               <button id="drawer-add-cash-btn" class="text-action-btn" type="button">＋新增現金</button>
             </div>
           </div>
@@ -4121,17 +4168,13 @@
         </section>
 
         <section class="drawer-section" aria-label="銀行帳戶">
-          <div class="drawer-sec-header stack">
-            <div class="drawer-sec-top-row">
-              <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-list">
-                <span id="drawer-bank-chevron" class="drawer-collapse-chevron" aria-hidden="true">▾</span>
-                <span>🏦 銀行帳戶</span>
-                <span id="drawer-bank-count" class="drawer-count-pill tabular">0</span>
-              </button>
-            </div>
-            <div class="drawer-sec-actions-row">
-              <button id="drawer-add-acct-btn" class="text-action-btn" type="button">＋新增</button>
-            </div>
+          <div class="drawer-sec-header">
+            <button id="drawer-toggle-bank-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-bank-list">
+              <svg id="drawer-bank-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              <span>🏦 銀行帳戶</span>
+              <span id="drawer-bank-count" class="drawer-count-pill tabular">0</span>
+            </button>
+            <button id="drawer-add-acct-btn" class="text-action-btn" type="button">＋新增</button>
           </div>
           <div id="drawer-bank-list" class="drawer-list"></div>
           <div id="drawer-sort-bank-footer" class="drawer-sort-footer">
@@ -4140,17 +4183,13 @@
         </section>
 
         <section class="drawer-section" aria-label="信用卡額度總覽">
-          <div class="drawer-sec-header stack">
-            <div class="drawer-sec-top-row">
-              <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-credit-list">
-                <span id="drawer-card-chevron" class="drawer-collapse-chevron" aria-hidden="true">▾</span>
-                <span>💳 信用卡額度總覽</span>
-                <span id="drawer-card-count" class="drawer-count-pill tabular">0</span>
-              </button>
-            </div>
-            <div class="drawer-sec-actions-row">
-              <button id="drawer-add-card-btn" class="text-action-btn" type="button">＋新增卡</button>
-            </div>
+          <div class="drawer-sec-header">
+            <button id="drawer-toggle-card-btn" class="drawer-collapse-btn" type="button" aria-expanded="true" aria-controls="drawer-credit-list">
+              <svg id="drawer-card-chevron" class="drawer-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              <span>💳 信用卡額度總覽</span>
+              <span id="drawer-card-count" class="drawer-count-pill tabular">0</span>
+            </button>
+            <button id="drawer-add-card-btn" class="text-action-btn" type="button">＋新增卡</button>
           </div>
           <div id="drawer-credit-list" class="drawer-list"></div>
           <div id="drawer-sort-card-footer" class="drawer-sort-footer">
@@ -9570,8 +9609,8 @@
 
         const cashCollapsed = Boolean(state.collapsedCashAccounts);
         el.drawerCashList.classList.toggle('hidden', cashCollapsed);
-        el.drawerCashChevron.textContent = cashCollapsed ? '▸' : '▾';
         el.drawerToggleCashBtn.setAttribute('aria-expanded', String(!cashCollapsed));
+        el.drawerToggleCashBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cashCollapsed);
 
         if (cashAccounts.length === 0) {
           el.drawerCashList.innerHTML = `<div class="empty-state" style="padding:14px 8px;">尚未建立現金帳戶，請點上方「＋新增現金」。</div>`;
@@ -9585,8 +9624,8 @@
 
         const bankCollapsed = Boolean(state.collapsedBankAccounts);
         el.drawerBankList.classList.toggle('hidden', bankCollapsed);
-        el.drawerBankChevron.textContent = bankCollapsed ? '▸' : '▾';
         el.drawerToggleBankBtn.setAttribute('aria-expanded', String(!bankCollapsed));
+        el.drawerToggleBankBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', bankCollapsed);
 
         const isSortingBanks = Boolean(state.sortingBankAccounts);
         el.drawerSortBankFooter.classList.toggle('hidden', bankCollapsed || bankAccounts.length < 2);
@@ -9608,8 +9647,8 @@
 
         const cardCollapsed = Boolean(state.collapsedCardAccounts);
         el.drawerCreditList.classList.toggle('hidden', cardCollapsed);
-        el.drawerCardChevron.textContent = cardCollapsed ? '▸' : '▾';
         el.drawerToggleCardBtn.setAttribute('aria-expanded', String(!cardCollapsed));
+        el.drawerToggleCardBtn.closest('.drawer-section')?.classList.toggle('is-collapsed', cardCollapsed);
 
         const isSortingCards = Boolean(state.sortingCardAccounts);
         el.drawerSortCardFooter.classList.toggle('hidden', cardCollapsed || cardAccounts.length < 2);
