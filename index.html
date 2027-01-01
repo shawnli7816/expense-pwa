@@ -11350,6 +11350,14 @@
         }
       }
 
+      function isCardPaymentTransferForAccount(record, accountObj) {
+        if (!record || !accountObj || accountObj.type !== 'card') return false;
+        if (record.type !== 'transfer') return false;
+        const targetNorm = normalizeAcctNameKey(accountObj.account_name);
+        const toNorm = normalizeAcctNameKey(record.transfer_to);
+        return Boolean(targetNorm && toNorm === targetNorm);
+      }
+
       function getReconcileSignedAmount(record, accountObj) {
         if (!accountObj) return 0;
         const targetNorm = normalizeAcctNameKey(accountObj.account_name);
@@ -11500,17 +11508,18 @@
         );
 
         if (isCard) {
+          const spendRecords = activeVisibleRecords.filter((r) => !isCardPaymentTransferForAccount(r, acctObj));
           const matchedNet = Math.round(
-            activeVisibleRecords.reduce((sum, r) => sum + getReconcileSignedAmount(r, acctObj), 0) * 100
+            spendRecords.reduce((sum, r) => sum + getReconcileSignedAmount(r, acctObj), 0) * 100
           ) / 100;
-          const bookBalance = activeVisibleRecords.length === 0 ? 0 : matchedNet;
-          const valueText = activeVisibleRecords.length === 0
+          const bookBalance = spendRecords.length === 0 ? 0 : matchedNet;
+          const valueText = spendRecords.length === 0
             ? '$0'
             : (matchedNet < 0 ? `溢繳 ${formatMoney(Math.abs(matchedNet))}` : formatMoney(matchedNet));
           return {
             bookBalance,
             matchedNet,
-            activeCount: activeVisibleRecords.length,
+            activeCount: spendRecords.length,
             initialBal: 0,
             scopeTag,
             label: isCycleModeActive ? '消費總額（當期帳單）' : '消費總額',
@@ -11570,7 +11579,9 @@
           };
         }
 
-        const periodKey = getReconcilePeriodKey(state.reconcileStartDate, state.reconcileEndDate);
+        const start = state.reconcileStartDate;
+        const end = state.reconcileEndDate;
+        const periodKey = getReconcilePeriodKey(start, end);
         const periodState = getReconcilePeriodState(acctObj.account_key, periodKey);
         const isStatePaid = Boolean(periodState && periodState.paid_flag);
         const rawStateAmt = periodState ? Number(periodState.paid_amount) : NaN;
@@ -11578,27 +11589,92 @@
           ? Math.round(rawStateAmt * 100) / 100
           : 0;
         const stateTxId = (periodState && periodState.payment_tx_id) ? String(periodState.payment_tx_id).trim() : '';
+        const currentStateFp = (isStatePaid && periodState && periodState.paid_at && statePaidAmt > 0)
+          ? `${normalizeDate(periodState.paid_at)}::${Math.round(statePaidAmt * 100)}`
+          : '';
 
         const targetNorm = normalizeAcctNameKey(acctObj.account_name);
-        let otherTransferPaidSum = 0;
-        let grossCardSpend = 0;
-        let latestTransferRec = null;
+        const isPastYear = isReconcilePastYearRange();
+        const isCycleModeActive = Boolean(start && end && !state.reconcileCustomRange && !isPastYear);
 
+        // 收集同一張卡「其他帳單期別」已明確認列的繳卡費交易，避免同一筆繳卡費跨期重複命中
+        const claimedByOtherTxIds = new Set();
+        const claimedByOtherFps = new Set();
+        for (const entry of Object.values(state.reconcileStatesByKey || {})) {
+          if (!entry || !entry.paid_flag) continue;
+          const sameCard = entry.account_id === acctObj.account_key
+            || (entry.account_type === 'card' && normalizeAcctNameKey(entry.account_name) === targetNorm);
+          if (!sameCard) continue;
+          if (String(entry.period_key || '').trim() === periodKey) continue;
+          const otherTxId = String(entry.payment_tx_id || '').trim();
+          if (otherTxId) claimedByOtherTxIds.add(otherTxId);
+          const otherPaidAt = entry.paid_at ? normalizeDate(entry.paid_at) : '';
+          const otherAmt = Number(entry.paid_amount);
+          if (otherPaidAt && Number.isFinite(otherAmt) && otherAmt > 0) {
+            claimedByOtherFps.add(`${otherPaidAt}::${Math.round(otherAmt * 100)}`);
+          }
+        }
+
+        // 當期帳單消費總額只統計實際消費／退款項目，排除繳卡費轉帳
+        let grossCardSpend = 0;
         for (const r of (rangeRecords || [])) {
           if (!r || r._recDeferState === 'deferred_out') continue;
-          if (r.type === 'transfer') {
-            const toNorm = normalizeAcctNameKey(r.transfer_to);
-            if (toNorm === targetNorm) {
-              if (!(isStatePaid && statePaidAmt > 0 && stateTxId && r.id === stateTxId)) {
-                otherTransferPaidSum += Number(r.amount) || 0;
-              }
-              if (!latestTransferRec || String(r.date || '') >= String(latestTransferRec.date || '')) {
-                latestTransferRec = r;
-              }
+          if (isCardPaymentTransferForAccount(r, acctObj)) continue;
+          grossCardSpend += getReconcileSignedAmount(r, acctObj);
+        }
+
+        // 僅在該期專屬的繳款視窗內比對「未綁定其他期別」的手動繳卡費紀錄
+        let candidateTransfers = [];
+        if (isCycleModeActive) {
+          const nextCycle = shiftBillingCycleRange(start, end, acctObj, 1);
+          const dueDate = computeCycleDueDateForEnd(end, acctObj.statement_day, acctObj.payment_due_day);
+          const windowEnd = (nextCycle && nextCycle.end_date)
+            || (dueDate ? shiftDate(dueDate, 10) : shiftDate(end, 31));
+          const seenIds = new Set();
+          const collectPool = (list) => {
+            if (!Array.isArray(list)) return;
+            for (const r of list) {
+              if (!r || !isCardPaymentTransferForAccount(r, acctObj)) continue;
+              const d = String(r.date || '');
+              if (!d || d <= end || d > windowEnd) continue;
+              const rid = String(r.id || '');
+              if (rid && seenIds.has(rid)) continue;
+              if (rid) seenIds.add(rid);
+              candidateTransfers.push(r);
             }
-          } else {
-            const signed = getReconcileSignedAmount(r, acctObj);
-            grossCardSpend += signed;
+          };
+          collectPool(state.reconcileRecords);
+          collectPool(state.records);
+          const windowMonths = listMonthsInRange(shiftDate(end, 1), windowEnd);
+          for (const ym of windowMonths) {
+            const cached = state.drawerMonthCache && state.drawerMonthCache[ym];
+            if (Array.isArray(cached)) collectPool(cached);
+          }
+        } else {
+          candidateTransfers = (rangeRecords || []).filter((r) => (
+            r && r._recDeferState !== 'deferred_out' && isCardPaymentTransferForAccount(r, acctObj)
+          ));
+        }
+
+        let otherTransferPaidSum = 0;
+        let latestTransferRec = null;
+        for (const r of candidateTransfers) {
+          const rid = String(r.id || '').trim();
+          const rAmt = Number(r.amount) || 0;
+          const rFp = (r.date && rAmt > 0) ? `${normalizeDate(r.date)}::${Math.round(rAmt * 100)}` : '';
+          if (rid && claimedByOtherTxIds.has(rid)) continue;
+          if (!rid && rFp && claimedByOtherFps.has(rFp)) continue;
+          if (rid && !claimedByOtherTxIds.has(rid) && rFp && claimedByOtherFps.has(rFp)) continue;
+
+          const isSameAsCurrentState = isStatePaid && (
+            (stateTxId && rid === stateTxId)
+            || (!stateTxId && currentStateFp && rFp === currentStateFp)
+          );
+          if (!isSameAsCurrentState) {
+            otherTransferPaidSum += rAmt;
+          }
+          if (!latestTransferRec || String(r.date || '') >= String(latestTransferRec.date || '')) {
+            latestTransferRec = r;
           }
         }
 
@@ -11758,6 +11834,7 @@
 
         for (const r of rangeRecords) {
           if (r._recDeferState === 'deferred_out') continue;
+          if (isCardPaymentTransferForAccount(r, acctObj)) continue;
           const signed = getReconcileSignedAmount(r, acctObj);
           if (r.reconciled) reconciledSum += signed;
         }
@@ -11766,7 +11843,9 @@
           if (r._recDeferState === 'deferred_out') continue;
           if (state.reconcileCheckedIds.has(r.id)) {
             checkedCount += 1;
-            checkedSum += getReconcileSignedAmount(r, acctObj);
+            if (!isCardPaymentTransferForAccount(r, acctObj)) {
+              checkedSum += getReconcileSignedAmount(r, acctObj);
+            }
           }
         }
 
