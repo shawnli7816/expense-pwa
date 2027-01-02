@@ -7320,6 +7320,9 @@
       }
 
       function openDrawer(tabName = '') {
+        if (typeof flushDeferredDrawerRender === 'function') {
+          flushDeferredDrawerRender();
+        }
         const wasOpen = Boolean(state.drawerOpen);
         ensureDrawerMonthDefaults();
         if (!wasOpen) {
@@ -8811,7 +8814,8 @@
         renderPendingSyncBanner();
       }
 
-      function hydrateStateFromLocalCache(targetMonth) {
+      function hydrateStateFromLocalCache(targetMonth, opts = {}) {
+        const deferDrawer = Boolean(opts && opts.deferDrawer);
         const cache = loadSnapshotCache();
         if (!cache) {
           if (state.pendingTxQueue.length > 0) {
@@ -8842,7 +8846,7 @@
             : {}
         };
         applyEffectiveStateFromBaseline();
-        renderDashboard();
+        renderDashboard({ deferDrawer });
         return hasMonthRecords;
       }
 
@@ -9043,13 +9047,18 @@
 
         const silent = Boolean(opts && opts.silent);
         const forceRefresh = Boolean(opts && opts.forceRefresh);
+        const skipHydrate = Boolean(opts && opts.skipHydrate);
         const reqSeq = ++state.fetchMonthSeq;
         state.activeChartCategory = null;
         hideErrorBanner();
 
         // 1. 快取優先（Stale-While-Revalidate）：非強制重整時先以本機快取立即渲染結餘與明細
         let hasCachedMonth = false;
-        if (!silent && !forceRefresh) {
+        if (skipHydrate) {
+          hasCachedMonth = typeof opts.hasCachedMonth === 'boolean'
+            ? opts.hasCachedMonth
+            : Boolean(state.serverBaseline && state.serverBaseline.month === month);
+        } else if (!silent && !forceRefresh) {
           hasCachedMonth = hydrateStateFromLocalCache(month);
         } else if (forceRefresh) {
           hasCachedMonth = Boolean(state.serverBaseline || state.records.length > 0 || state.accounts.length > 0);
@@ -9063,6 +9072,10 @@
           renderLoadingState();
         }
 
+        const timeoutMs = Number(opts && opts.timeoutMs) || (hasCachedMonth ? 12000 : 18000);
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
         let succeeded = false;
         try {
           const url = new URL(state.apiUrl);
@@ -9075,7 +9088,8 @@
           const res = await fetch(url.toString(), {
             method: 'GET',
             cache: forceRefresh ? 'no-store' : 'default',
-            redirect: 'follow'
+            redirect: 'follow',
+            signal: controller ? controller.signal : undefined
           });
           const text = await res.text();
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -9132,17 +9146,21 @@
         } catch (err) {
           if (reqSeq !== state.fetchMonthSeq) return false;
           console.error('GAS GET error:', err);
-          const msg = `[GET] ${err.message || '載入失敗，請檢查網路或 GAS 設定'}`;
+          const isTimeout = Boolean(err && err.name === 'AbortError');
+          const msg = isTimeout
+            ? '[GET] 連線逾時，請稍後重試'
+            : `[GET] ${err.message || '載入失敗，請檢查網路或 GAS 設定'}`;
           showErrorBanner(hasCachedMonth ? `${msg}（目前顯示本機快取）` : msg);
           if (!silent) showToast(msg, 'error');
         } finally {
+          if (timerId) clearTimeout(timerId);
           state.syncingSheetCount = Math.max(0, state.syncingSheetCount - 1);
           if (reqSeq === state.fetchMonthSeq) {
             state.loading = false;
             if (!state.manualRefreshing) {
               el.refreshBtn.classList.remove('spinning');
             }
-            renderDashboard();
+            renderDashboard({ deferDrawer: !state.drawerOpen });
             renderPendingSyncBanner();
           } else {
             renderLastSyncFooter();
@@ -10826,10 +10844,10 @@
         el.txListContainer.innerHTML = `<div class="tx-groups">${html}</div>`;
       }
 
-      function renderDashboard() {
-        updateDateAndMonthUI();
-        renderSummary();
-        renderDailyExpensesCard();
+      let deferredDrawerRenderTimer = null;
+      let deferredDrawerRenderPending = false;
+
+      function renderDrawerPanelsNow() {
         renderDrawerAccountOverview();
         renderRecurringRulesList();
         populateReconcileAccountSelect();
@@ -10844,10 +10862,67 @@
           }
         }
         renderReconcileTab();
-        populateAccountSelect(el.txAccount.value);
-        populateTransferSelects(el.txFromAccount.value, el.txToAccount.value);
         renderExpensePieChart();
         renderTransactionList();
+      }
+
+      function flushDeferredDrawerRender() {
+        if (!deferredDrawerRenderPending) return;
+        deferredDrawerRenderPending = false;
+        if (deferredDrawerRenderTimer !== null) {
+          if (typeof cancelIdleCallback === 'function' && deferredDrawerRenderTimer.type === 'idle') {
+            cancelIdleCallback(deferredDrawerRenderTimer.id);
+          } else if (deferredDrawerRenderTimer.type === 'timeout') {
+            clearTimeout(deferredDrawerRenderTimer.id);
+          }
+          deferredDrawerRenderTimer = null;
+        }
+        renderDrawerPanelsNow();
+      }
+
+      function scheduleDeferredDrawerRender() {
+        deferredDrawerRenderPending = true;
+        if (deferredDrawerRenderTimer !== null) return;
+        const run = () => {
+          deferredDrawerRenderTimer = null;
+          if (!deferredDrawerRenderPending) return;
+          deferredDrawerRenderPending = false;
+          renderDrawerPanelsNow();
+        };
+        if (typeof requestIdleCallback === 'function') {
+          deferredDrawerRenderTimer = {
+            type: 'idle',
+            id: requestIdleCallback(run, { timeout: 300 })
+          };
+        } else {
+          deferredDrawerRenderTimer = {
+            type: 'timeout',
+            id: setTimeout(run, 60)
+          };
+        }
+      }
+
+      function renderDashboard(opts = {}) {
+        const deferDrawer = Boolean(opts && opts.deferDrawer) && !state.drawerOpen;
+        updateDateAndMonthUI();
+        renderSummary();
+        renderDailyExpensesCard();
+        populateAccountSelect(el.txAccount.value);
+        populateTransferSelects(el.txFromAccount.value, el.txToAccount.value);
+        if (deferDrawer) {
+          scheduleDeferredDrawerRender();
+        } else {
+          deferredDrawerRenderPending = false;
+          if (deferredDrawerRenderTimer !== null) {
+            if (typeof cancelIdleCallback === 'function' && deferredDrawerRenderTimer.type === 'idle') {
+              cancelIdleCallback(deferredDrawerRenderTimer.id);
+            } else if (deferredDrawerRenderTimer.type === 'timeout') {
+              clearTimeout(deferredDrawerRenderTimer.id);
+            }
+            deferredDrawerRenderTimer = null;
+          }
+          renderDrawerPanelsNow();
+        }
       }
 
       // =====================================================
@@ -11060,24 +11135,41 @@
         }
       }
 
-      async function fetchRecordsForMonthSilent(ym) {
-        const url = new URL(state.apiUrl);
-        url.searchParams.set('token', state.token);
-        url.searchParams.set('month', ym);
-        url.searchParams.set('skip_recurring', '1');
-        url.searchParams.set('_ts', String(Date.now()));
-        const res = await fetch(url.toString(), { method: 'GET', cache: 'no-store', redirect: 'follow' });
-        const text = await res.text();
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let json;
+      async function fetchRecordsForMonthSilent(ym, opts = {}) {
+        const timeoutMs = Number(opts && opts.timeoutMs) || 15000;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
-          json = JSON.parse(text);
-        } catch {
-          const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
-          throw new Error(`後端回應非 JSON（${snippet || '無法解析'}）`);
+          const url = new URL(state.apiUrl);
+          url.searchParams.set('token', state.token);
+          url.searchParams.set('month', ym);
+          url.searchParams.set('skip_recurring', '1');
+          url.searchParams.set('_ts', String(Date.now()));
+          const res = await fetch(url.toString(), {
+            method: 'GET',
+            cache: 'no-store',
+            redirect: 'follow',
+            signal: controller ? controller.signal : undefined
+          });
+          const text = await res.text();
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+            throw new Error(`後端回應非 JSON（${snippet || '無法解析'}）`);
+          }
+          const { rawRecords } = parseGasPayload(json);
+          return rawRecords.map(normalizeRecord);
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            throw new Error('讀取月份明細逾時，請稍後重試');
+          }
+          throw err;
+        } finally {
+          if (timerId) clearTimeout(timerId);
         }
-        const { rawRecords } = parseGasPayload(json);
-        return rawRecords.map(normalizeRecord);
       }
 
       function formatCycleRangeLabel(startDate, endDate) {
@@ -13606,12 +13698,30 @@
         updatePaymentUI();
         updateDateAndMonthUI();
         updateBalancePrivacyBtnUI();
-        renderSummary();
-        renderDailyExpensesCard();
         renderPendingSyncBanner();
-        fetchMonthRecords(state.currentMonth);
-        if (Array.isArray(state.pendingTxQueue) && state.pendingTxQueue.length > 0) {
-          flushPendingTxQueue();
+
+        // 先以本機快取立即渲染首屏（延後隱藏抽屜與報表計算），不阻塞 Splash Screen 關閉
+        const hasCachedMonth = hydrateStateFromLocalCache(state.currentMonth, { deferDrawer: true });
+        if (!hasCachedMonth) {
+          renderSummary();
+          renderDailyExpensesCard();
+        }
+
+        // 首幀繪製完成後再於背景啟動遠端同步與待送佇列，避免弱網拖慢啟動
+        const startBackgroundSync = () => {
+          fetchMonthRecords(state.currentMonth, {
+            skipHydrate: true,
+            hasCachedMonth,
+            timeoutMs: hasCachedMonth ? 12000 : 18000
+          });
+          if (Array.isArray(state.pendingTxQueue) && state.pendingTxQueue.length > 0) {
+            flushPendingTxQueue();
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => setTimeout(startBackgroundSync, 0));
+        } else {
+          setTimeout(startBackgroundSync, 0);
         }
       }
 
@@ -15720,7 +15830,7 @@
         el.confirmUnmarkPaidBtn.addEventListener('click', confirmUnmarkReconcilePaid);
       }
 
-      // Register Service Worker
+      // Register Service Worker (deferred after first paint & load so startup never stalls)
       function registerSW() {
         if ('serviceWorker' in navigator) {
           const doRegister = () => {
@@ -15731,10 +15841,17 @@
               console.warn('SW registration skipped:', err);
             });
           };
+          const scheduleRegister = () => {
+            if (typeof requestIdleCallback === 'function') {
+              requestIdleCallback(doRegister, { timeout: 2000 });
+            } else {
+              setTimeout(doRegister, 1200);
+            }
+          };
           if (document.readyState === 'complete') {
-            doRegister();
+            scheduleRegister();
           } else {
-            window.addEventListener('load', doRegister);
+            window.addEventListener('load', scheduleRegister, { once: true });
           }
         }
       }

@@ -1,4 +1,6 @@
-const CACHE_NAME = 'expense-pwa-v108';
+const CACHE_NAME = 'expense-pwa-v109';
+const NETWORK_TIMEOUT_MS = 6000;
+const REVALIDATE_TIMEOUT_MS = 8000;
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,25 +13,51 @@ const APP_SHELL = [
   './icons/apple-touch-icon.png'
 ];
 
+function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
+  if (typeof AbortController !== 'function') {
+    return fetch(request);
+  }
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal }).finally(() => {
+    clearTimeout(timerId);
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL.map((assetUrl) => {
+            const req = new Request(assetUrl, { cache: 'reload' });
+            return fetchWithTimeout(req, REVALIDATE_TIMEOUT_MS)
+              .then((response) => {
+                if (response && response.ok) {
+                  return cache.put(assetUrl, response);
+                }
+                return null;
+              })
+              .catch(() => null);
+          })
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -51,35 +79,43 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigation & manifest.json so Chrome always reads fresh PWA metadata
-  if (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('manifest.json')) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((res) => res || caches.match('./index.html')))
-    );
-    return;
-  }
+  const isNavigation = request.mode === 'navigate' || url.pathname.endsWith('.html');
 
+  // Cache-First / Stale-While-Revalidate for navigation & all same-origin static assets:
+  // Serves cached app shell immediately so PWA Splash Screen never stalls on slow networks,
+  // while quietly revalidating in the background with a bounded timeout.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
+    caches.match(request, { ignoreSearch: isNavigation }).then((matched) => {
+      const lookupFallback = matched
+        ? Promise.resolve(matched)
+        : (isNavigation ? caches.match('./index.html') : Promise.resolve(undefined));
 
-      return cached || networkFetch;
+      return lookupFallback.then((cached) => {
+        const revalidatePromise = fetchWithTimeout(
+          request,
+          cached ? REVALIDATE_TIMEOUT_MS : NETWORK_TIMEOUT_MS
+        )
+          .then((response) => {
+            if (response && response.ok) {
+              const copy = response.clone();
+              const navCopy = isNavigation ? response.clone() : null;
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put(request, copy).catch(() => null);
+                if (navCopy) {
+                  cache.put('./index.html', navCopy).catch(() => null);
+                }
+              }).catch(() => null);
+            }
+            return response;
+          })
+          .catch(() => cached);
+
+        if (cached) {
+          event.waitUntil(revalidatePromise.catch(() => null));
+          return cached;
+        }
+        return revalidatePromise;
+      });
     })
   );
 });
