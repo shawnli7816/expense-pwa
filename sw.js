@@ -1,4 +1,4 @@
-const CACHE_NAME = 'expense-pwa-v109';
+const CACHE_NAME = 'expense-pwa-v110';
 const NETWORK_TIMEOUT_MS = 6000;
 const REVALIDATE_TIMEOUT_MS = 8000;
 const APP_SHELL = [
